@@ -2,6 +2,7 @@ import { ownerFor, type AccessConfig } from './identity.ts';
 import { simulate, type Scenario } from '../src/workflow.ts';
 import type { WorkItem } from '../src/portfolio.ts';
 import type { JWTVerifyGetKey } from 'jose';
+import { basicAuthorized, basicEnabled, type BasicConfig } from './basic-auth.ts';
 import { linkEnabled, matchesPrivateKey, sessionKey, sessionCookie, unlockPage, unlockCSS, unlockJS, type LinkConfig } from './private-link.ts';
 
 declare const PRIVATE_LINK_SCHEMA: readonly string[];
@@ -14,7 +15,7 @@ interface D1Statement {
   first<T>(): Promise<T | null>;
   run(): Promise<unknown>;
 }
-export interface HostEnv extends AccessConfig, LinkConfig {
+export interface HostEnv extends AccessConfig, LinkConfig, BasicConfig {
   AUTH_MODE?: string;
   DB: { prepare(sql: string): D1Statement; batch?(statements: D1Statement[]): Promise<unknown> };
   ASSETS: { fetch(request: Request): Promise<Response> };
@@ -64,8 +65,18 @@ export function createWorker(testKeys?: JWTVerifyGetKey) {
       const { method } = request;
       const url = new URL(request.url);
       const privateLink = env.AUTH_MODE === 'private-link';
+      const basic = env.AUTH_MODE === 'basic';
       let owner: string | null;
-      if (privateLink) {
+      if (basic) {
+        if (!basicEnabled(request, env)) return json(403, { error: 'Private access is not configured.' });
+        if (!await basicAuthorized(request, env)) {
+          return new Response('Agent Office sign-in is required.', { status: 401, headers: {
+            ...headers, 'Content-Type': 'text/plain; charset=utf-8', 'WWW-Authenticate': 'Basic realm="Agent Office"',
+          } });
+        }
+        // Keep the existing one-owner workspace partition when changing sign-in methods.
+        owner = 'private-link-owner';
+      } else if (privateLink) {
         if (!linkEnabled(request, env)) return json(403, { error: 'Private access is not configured.' });
         if (method === 'GET' && url.pathname === '/session/unlock.js') {
           return new Response(unlockJS, { headers: { ...headers, 'Content-Type': 'text/javascript; charset=utf-8' } });
@@ -118,7 +129,7 @@ export function createWorker(testKeys?: JWTVerifyGetKey) {
       const path = url.pathname;
       const query = (sql: string, ...values: Value[]) => env.DB.prepare(sql).bind(...values);
       try {
-        if (privateLink && path.startsWith('/api/') && env.DB.batch && typeof PRIVATE_LINK_SCHEMA !== 'undefined') {
+        if ((privateLink || basic) && path.startsWith('/api/') && env.DB.batch && typeof PRIVATE_LINK_SCHEMA !== 'undefined') {
           previewSchema ??= env.DB.batch(PRIVATE_LINK_SCHEMA.map(sql => env.DB.prepare(sql)))
             .catch(error => { previewSchema = undefined; throw error; });
           await previewSchema;

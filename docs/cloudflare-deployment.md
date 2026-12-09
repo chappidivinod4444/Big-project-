@@ -55,3 +55,19 @@ cryptographically random 32-byte base64url key as the `APP_ACCESS_HASH`
 secret, and set `AGENT_OFFICE_HOSTED_LINK=1` for the build. Disable preview
 URLs. A new, bound D1 database initializes after authorized access.
 Never set a test key in production or commit an access URL or secret.
+
+## Username/password mode
+
+The single-owner Worker can instead use browser Basic Auth. Set
+`AUTH_MODE=basic`, `APP_BASIC_USER` and the same exact `PUBLIC_ORIGIN`.
+Generate a fresh random 32-byte base64url password and set the SHA-256 hex
+digest as the Worker secret `APP_BASIC_HASH`. No default password is built
+in. Keep the password out of Git, URLs and the frontend. Deploy the normal
+Cloudflare build without `AGENT_OFFICE_HOSTED_LINK=1`.
+
+Basic Auth runs only at the exact configured HTTPS origin and covers the
+dashboard, assets and API. After this switch private sign-in links no longer
+authenticate; saved data stays in the same single-owner partition. Browsers
+may cache Basic Auth until the session closes. Rotate the secret hash if
+credentials are exposed or a shared device is lost. Use Cloudflare Access
+rather than Basic Auth for separate user accounts.

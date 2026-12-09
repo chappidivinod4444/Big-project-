@@ -154,3 +154,41 @@ test('private-link mode serves only a sign-in page until the owner unlocks with 
     env.sqlite.close();
   }
 });
+
+test('Basic Auth protects UI, assets and API while keeping the same private queue', async () => {
+  const key = Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString('base64url');
+  const digest = Buffer.from(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(key))).toString('hex');
+  const user = 'admin@example.test';
+  const env = { ...fakeEnv(), AUTH_MODE: 'basic', APP_BASIC_HASH: digest, APP_BASIC_USER: user };
+  try {
+    const valid = 'Basic ' + Buffer.from(user + ':' + key).toString('base64');
+    const auth = { Authorization: valid };
+    for (const path of ['/', '/assets/app.js', '/api/items', '/api/runs']) {
+      const denied = await call(env, path);
+      assert.equal(denied.status, 401);
+      assert.equal(denied.headers.get('WWW-Authenticate'), 'Basic realm="Agent Office"');
+      assert.equal(denied.headers.get('Cache-Control'), 'private, no-store');
+    }
+    const invalid = [
+      'Basic broken', 'Bearer ' + key, 'Basic ' + Buffer.from('other@example.test:' + key).toString('base64'),
+      'Basic ' + Buffer.from(user + ':wrong').toString('base64'),
+    ];
+    for (const Authorization of invalid) {
+      assert.equal((await call(env, '/', undefined, { headers: { Authorization } })).status, 401);
+    }
+    assert.equal((await call(env, '/api/items', undefined, { headers: { Cookie: '__Host-agent-office=' + key } })).status, 401);
+    assert.equal((await call(env, 'https://unconfigured.example/', undefined, { headers: auth })).status, 403);
+    assert.equal((await call({ ...env, APP_BASIC_HASH: undefined }, '/', undefined, { headers: auth })).status, 403);
+    assert.equal((await call(env, '/', undefined, { headers: auth })).status, 200);
+    env.sqlite.prepare('INSERT INTO work_items VALUES (?, ?, ?, ?, ?, ?, ?)').run(
+      'private-link-owner', crypto.randomUUID(), 'engineering', 'Existing fictional item', '', null, '2026-12-09T09:00:00Z');
+    const saved = await (await call(env, '/api/items', undefined, { headers: auth })).json() as { title: string }[];
+    assert.equal(saved[0].title, 'Existing fictional item');
+    const wrongOrigin = await call(env, '/api/demo?scenario=handoff', undefined, {
+      method: 'POST', headers: { ...auth, Origin: 'https://untrusted.example' },
+    });
+    assert.equal(wrongOrigin.status, 403);
+  } finally {
+    env.sqlite.close();
+  }
+});
