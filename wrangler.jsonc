@@ -1,0 +1,12 @@
+// Cloudflare Builds must upload a version via npm run stage:cloudflare.
+// A default Wrangler deployment cannot remove the current DB or sign-in.
+{
+  "name": "agent-office",
+  "main": "hosted/worker.ts",
+  "compatibility_date": "2026-11-20",
+  "workers_dev": true,
+  "preview_urls": false,
+  "build": {
+    "command": "node -e \"console.error('Use npm run stage:cloudflare to upload a private version, or pass your explicit private config. Direct default deployment is disabled.'); process.exit(1);\""
+  }
+}

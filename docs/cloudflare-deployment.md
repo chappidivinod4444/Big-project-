@@ -80,7 +80,7 @@ In the existing `agent-office` Worker's **Settings → Builds**, connect only
 
 | Setting | Value |
 | --- | --- |
-| Branch | `release/agent-office-cloudflare` |
+| Branch | `main` |
 | Root directory | Repository root (blank, or `/` if required) |
 | Build command | `npm run build:cloudflare` |
 | Deploy command | `npm run stage:cloudflare` |
