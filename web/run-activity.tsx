@@ -46,6 +46,7 @@ const runs = [
     columns: journeyColumns(unapproved.steps, unapproved.plannedSteps, true), report: unapproved,
   },
 ] as const;
+export const browserQaRunCount = runs.length;
 
 function downloadEvidence(run: typeof runs[number]) {
   const blob = new Blob([JSON.stringify(run.report, null, 2) + '\n'], { type: 'application/json' });

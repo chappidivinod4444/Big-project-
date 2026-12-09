@@ -3,16 +3,18 @@ import { createRoot } from 'react-dom/client';
 import type { Department, WorkItem } from '../src/portfolio.ts';
 import type { EngineeringMode, EngineeringRun } from '../src/engineering-runner.ts';
 import './style.css';
+import { AgentDesks } from './agent-desks.tsx';
 import { RunActivity } from './run-activity.tsx';
 import { FlowGraph } from './flow-graph.tsx';
 import { simulationColumns } from './flow-model.ts';
 
-type View = 'overview' | Department | 'lab' | 'activity';
+type View = 'overview' | Department | 'lab' | 'activity' | 'desks';
 type Run = { id: number; scenario: string; qa: string; events: { role: string; message: string }[] };
 const linkWorkspace = document.documentElement.dataset.workspace === 'private-link';
 const privateWorkspace = linkWorkspace || document.documentElement.dataset.workspace === 'private';
 const navigation: { id: View; name: string; path: string }[] = [
   { id: 'overview', name: 'Overview', path: 'M3 3h6v6H3z M15 3h6v6h-6z M3 15h6v6H3z M15 15h6v6h-6z' },
+  { id: 'desks', name: 'Agent desks', path: 'M4 6h16v9H4z M9 15v3 M15 15v3 M6 18h12' },
   { id: 'sales', name: 'Sales', path: 'm4 17 6-6 4 4 6-8 M14 7h6v6' },
   { id: 'engineering', name: 'Engineering', path: 'm8 6-6 6 6 6 M16 6l6 6-6 6 M14 4l-4 16' },
   { id: 'activity', name: 'Run activity', path: 'M4 5h6v5H4z M14 14h6v5h-6z M7 10v6h7 M14 5h6 M17 2v6' },
@@ -218,11 +220,12 @@ function App() {
     refresh().catch((e: Error) => setLoadError(e.message)).finally(() => setLoading(false));
   }, []);
 
-  const title = { overview: 'Workspace overview', sales: 'Sales workspace', engineering: 'Engineering workspace', lab: 'Workflow lab', activity: 'Run activity' }[view];
+  const title = { overview: 'Workspace overview', sales: 'Sales workspace', engineering: 'Engineering workspace', lab: 'Workflow lab', activity: 'Run activity', desks: 'Agent desks' }[view];
   const subtitle = {
     overview: 'Separate teams. A clear path from customer requests to product work.',
     sales: 'Run prospect research and customer work independently of the development queue.',
     engineering: 'Take work directly or receive an approved, linked request from Sales.',
+    desks: 'See what each role has in its inbox, what it did last, and what it hands off.',
     activity: 'Trace approved handoffs and open the browser checks that already ran.',
     lab: 'Inspect example agent handoffs and release gates without using model credits.',
   }[view];
@@ -240,7 +243,7 @@ function App() {
       <div className="topline"><span>WORKSPACE <span aria-hidden="true">/</span> {navigation.find(link => link.id === view)?.name.toUpperCase()}</span><span className="badge">PILOT</span></div>
       <header className="hero"><span className="eyebrow">AGENT OPERATIONS</span><h1>{title}</h1><p>{subtitle}</p></header>
       {loadError && <p className="error" role="alert">{loadError}</p>}
-      {loading && view !== 'lab' && view !== 'activity' && <p role="status">Loading workspace…</p>}
+      {loading && view !== 'lab' && view !== 'activity' && view !== 'desks' && <p role="status">Loading workspace…</p>}
       {!loading && !loadError && view === 'overview' && <>
         <div className="metrics">
           <section className="panel metric"><span>Sales work</span><strong>{items.filter(i => i.department === 'sales').length}</strong><button onClick={() => setView('sales')}>Open Sales <span aria-hidden="true">→</span></button></section>
@@ -257,6 +260,7 @@ function App() {
       {!loading && !loadError && (view === 'sales' || view === 'engineering') &&
         <DepartmentQueue key={view} department={view} items={items} refresh={refresh} />}
       {view === 'lab' && <WorkflowLab />}
+      {view === 'desks' && <AgentDesks items={items} loading={loading} loadError={loadError} open={setView} />}
       {view === 'activity' && <RunActivity items={items} loadError={loadError} />}
     </main>
   </div>;
