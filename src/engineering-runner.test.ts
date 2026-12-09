@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
-import { EngineeringRunner, scopeAllows } from './engineering-runner.ts';
+import { EngineeringRunner, codexBlocker, scopeAllows } from './engineering-runner.ts';
 import type { WorkItem } from './portfolio.ts';
 
 const item: WorkItem = {
@@ -19,6 +19,12 @@ test('Browser QA scope excludes sibling paths, traversal, and environment files'
   for (const path of ['src/server.ts','examples/browser-qa/../private','examples/browser-qa/.env.local','examples/browser-qa-other/journey.mjs']) {
     assert.equal(scopeAllows(path),false,path);
   }
+});
+
+test('an unsupported nested host is recorded as a sandbox blocker', () => {
+  assert.match(codexBlocker('app-server socket directory must be a user-owned directory with mode 0700', false),/could not start its own sandbox/);
+  assert.match(codexBlocker('Read-only file system', false),/read-only/);
+  assert.match(codexBlocker('usage limit', false),/usage limit/);
 });
 
 test('a real Git worktree check records exit status without changing the source checkout', { timeout: 20000 }, async () => {

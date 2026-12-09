@@ -16,7 +16,7 @@ Open the loopback address printed by the app. In Engineering, create or select a
 
 ## Ask Codex for a proposed Browser QA change
 
-Sign into the native Codex CLI using ChatGPT on the computer running Agent Office. Set `AGENT_OFFICE_CODEX_EXECUTABLE` to the absolute path of that executable before starting the app. On Windows this must be the native executable, not an npm `.cmd` shim. Codex must have writable runtime state.
+Sign into the native Codex CLI using ChatGPT on the computer running Agent Office. Set `AGENT_OFFICE_CODEX_EXECUTABLE` to the absolute path of that executable before starting the app. On Windows this must be the native executable, not an npm `.cmd` shim. Codex must have writable runtime state and be able to start its native sandbox. A managed cloud sandbox that prevents nested Codex sessions cannot run this mode; use a supported, signed-in host without disabling its sandbox.
 
 Create a work item containing the approved Browser QA change, then choose **Ask Codex for a Browser QA patch**. This shares the approved task details with the configured Codex account. Use public or synthetic task data at this stage. The app passes no API key to Codex. The worker runs in a separate worktree and changes are checked against the `examples/browser-qa/` boundary. A valid text diff is saved as a patch in the private local data directory, not applied or pushed. Read and test it manually before deciding whether to ship it.
 

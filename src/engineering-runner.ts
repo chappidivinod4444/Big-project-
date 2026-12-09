@@ -47,6 +47,17 @@ export function scopeAllows(path: string) {
     !path.includes('\\') && !path.split('/').some(segment => ['..', '.', '', '.git', '.env'].includes(segment) || segment.startsWith('.env.'));
 }
 
+export function codexBlocker(output: string, timedOut: boolean) {
+  if (timedOut) return 'Codex timed out. The workspace was left isolated for review.';
+  if (/app-server socket directory|error building bubblewrap|sandbox helper failed/i.test(output)) {
+    return 'Codex could not start its own sandbox on this host. Run it on a supported, signed-in computer.';
+  }
+  if (/read.only file system/i.test(output)) return 'Codex could not initialize because its state directory is read-only.';
+  if (/not logged in|log.?in|authentication|401/i.test(output)) return 'Codex could not authenticate using ChatGPT in this environment.';
+  if (/quota|usage limit|rate limit/i.test(output)) return 'Codex reported a usage limit. No alternative provider was started.';
+  return 'Codex did not complete the task. No patch was accepted.';
+}
+
 function codexProposal(binary: string, cwd: string, state: string, item: WorkItem): Promise<Execution> {
   const outputFile = join(state, 'response.txt');
   const prompt = [
@@ -157,11 +168,7 @@ export class EngineeringRunner {
       result.exitCode = proposal.code;
       result.workspaceRetained = proposal.timedOut;
       if (proposal.code !== 0) {
-        result.summary = proposal.timedOut ? 'Codex timed out. The workspace was left isolated for review.' :
-          /read.only file system/i.test(proposal.output) ? 'Codex could not initialize because its state directory is read-only.' :
-          /not logged in|log.?in|authentication|401/i.test(proposal.output) ? 'Codex could not authenticate using ChatGPT in this environment.' :
-          /quota|usage limit|rate limit/i.test(proposal.output) ? 'Codex reported a usage limit. No alternative provider was started.' :
-          'Codex did not complete the task. No patch was accepted.';
+        result.summary = codexBlocker(proposal.output, proposal.timedOut);
         return result;
       }
       const finalHead = await git(['rev-parse', '--verify', 'HEAD'], workspace);
