@@ -1,3 +1,26 @@
-# Big Project
+# Agent Office
 
-Agent Office is a local workspace for independent Sales and Engineering teams on Windows and Linux. Initial implementation changes are reviewed on a separate branch before merge.
+Local-first pilot for independent AI Sales and Engineering teams on Windows and Linux. React + Vite provides the dashboard, and a loopback-only TypeScript service stores queues and run history in SQLite. No NestJS, WSL, or tmux is required.
+
+## Run locally
+
+Install Node.js 24 or later. From this folder in PowerShell or a Linux shell:
+
+```sh
+npm ci
+npm run typecheck
+npm test
+npm run build
+npm start
+```
+
+Open http://127.0.0.1:4173. The SQLite database lives under the ignored `data/` directory. Use fictional data in this pilot.
+
+## What works
+
+- Separate Sales and Engineering queues with their own intake.
+- Explicit Sales-to-Engineering handoff: copy a request once, with a link to the original.
+- A separate workflow lab demonstrates quota handoff, warnings, uncertain writer state, and failed test gates.
+- Unit tests cover queue independence, duplicate handoffs, and failover/release rules. GitHub Actions is configured for Windows and Linux.
+
+The lab is a simulation, not production automation. Model integrations, CRM, team authentication, production deployments, and live outreach are not implemented. See the [product plan](docs/product-plan.md) for scope, security boundaries, and release criteria.
