@@ -16,6 +16,10 @@ npm start
 
 Open http://127.0.0.1:4173. The SQLite database lives under the ignored `data/` directory. Use fictional data in this pilot.
 
+## Private cloud deployment
+
+To run the dashboard and queues without an always-on PC, see [Cloudflare deployment](docs/cloudflare-deployment.md). The desktop command runner stays local.
+
 ## What works
 
 - Separate Sales and Engineering queues with their own intake.

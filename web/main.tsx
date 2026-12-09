@@ -6,6 +6,8 @@ import './style.css';
 
 type View = 'overview' | Department | 'lab';
 type Run = { id: number; scenario: string; qa: string; events: { role: string; message: string }[] };
+const linkWorkspace = document.documentElement.dataset.workspace === 'private-link';
+const privateWorkspace = linkWorkspace || document.documentElement.dataset.workspace === 'private';
 const navigation: { id: View; name: string; path: string }[] = [
   { id: 'overview', name: 'Overview', path: 'M3 3h6v6H3z M15 3h6v6h-6z M3 15h6v6H3z M15 15h6v6h-6z' },
   { id: 'sales', name: 'Sales', path: 'm4 17 6-6 4 4 6-8 M14 7h6v6' },
@@ -21,7 +23,7 @@ async function api<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(path, init);
   if (!response.ok) {
     const payload = await response.json().catch(() => null);
-    throw new Error(payload?.error ?? 'The local service did not respond as expected.');
+    throw new Error(payload?.error ?? 'The workspace service did not respond as expected.');
   }
   return await response.json() as T;
 }
@@ -165,7 +167,7 @@ function DepartmentQueue({ department, items, refresh }: { department: Departmen
     {error && <p className="error" role="alert">{error}</p>}
     {feedback && <p className="success" role="status">{feedback}</p>}
     {!isSales && engineering && <p className="muted">{!engineering.enabled
-      ? 'Repository checks are off. Start the app with the Engineering runner enabled.'
+      ? (privateWorkspace ? 'Repository checks and Codex run only in the local workspace.' : 'Repository checks are off. Start the app with the Engineering runner enabled.')
       : !engineering.canUseCodex ? 'Repository checks are available. Configure a signed-in Codex CLI to request a patch.'
       : 'Codex proposals are limited to Browser QA and require review before use.'}</p>}
     {runItem && <p role="status">Engineering run in progress…</p>}
@@ -219,11 +221,12 @@ function App() {
 
   return <div className="app">
     <aside className="sidebar">
-      <div className="brand"><span className="brand-icon" aria-hidden="true">∴</span><div><strong>Agent Office</strong><small>LOCAL WORKSPACE</small></div></div>
+      <div className="brand"><span className="brand-icon" aria-hidden="true">∴</span><div><strong>Agent Office</strong><small>{privateWorkspace ? 'PRIVATE WORKSPACE' : 'LOCAL WORKSPACE'}</small></div></div>
       <nav aria-label="Workspace navigation"><span className="nav-label">WORKSPACE</span>{navigation.map(link =>
         <button key={link.id} aria-current={view === link.id ? 'page' : undefined} onClick={() => setView(link.id)}>
           <svg aria-hidden="true" className="nav-glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={link.path} /></svg>{link.name}</button>)}</nav>
-      <div className="sidebar-footer"><span className="status-dot" /> Local pilot</div>
+      <div className="sidebar-footer"><span className="status-dot" /> {privateWorkspace ? 'Private pilot' : 'Local pilot'}</div>
+      {linkWorkspace && <form action="/session/end" method="post"><button>Sign out</button></form>}
     </aside>
     <main id="main">
       <div className="topline"><span>WORKSPACE <span aria-hidden="true">/</span> {navigation.find(link => link.id === view)?.name.toUpperCase()}</span><span className="badge">PILOT</span></div>

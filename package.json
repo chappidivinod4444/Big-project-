@@ -9,11 +9,13 @@
   "scripts": {
     "build": "vite build",
     "start": "node src/server.ts",
-    "test": "node --test src/workflow.test.ts src/portfolio.test.ts src/server.test.ts src/engineering-runner.test.ts",
+    "test": "node --test src/workflow.test.ts src/portfolio.test.ts src/server.test.ts src/engineering-runner.test.ts hosted/worker.test.ts",
     "typecheck": "tsc --noEmit",
-    "start:engineering": "node src/server.ts --engineering-runner"
+    "start:engineering": "node src/server.ts --engineering-runner",
+    "build:cloudflare": "node hosted/build.mjs"
   },
   "dependencies": {
+    "jose": "6.3.1",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },
