@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "name": "Save a project note and verify persistence",
+  "allowedWrites": [
+    { "method": "POST", "path": "/api/notes" }
+  ],
+  "steps": [
+    { "action": "goto", "path": "/" },
+    { "action": "expectVisible", "role": "heading", "name": "Project Notes" },
+    { "action": "fill", "label": "Note title", "value": "Verify the draft stays saved" },
+    { "action": "click", "role": "button", "name": "Save note" },
+    { "action": "expectText", "text": "Note saved" },
+    { "action": "reload" },
+    { "action": "expectText", "text": "Verify the draft stays saved" }
+  ]
+}

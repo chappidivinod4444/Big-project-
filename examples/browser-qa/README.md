@@ -65,3 +65,33 @@ The optional plan can also be requested on a specific crawl with `--codex --goal
 | Automated checks | 7 Agent Office tests and 4 crawler/planner-guard tests passed |
 
 These results are from a real Chromium browser. The synthetic defects exist only in the isolated demo fixture. No production application or real customer data was touched.
+
+## Scripted browser journeys
+
+The journey runner is separate from the read-only crawler. It runs a small, **operator-authored** JSON sequence of `goto`, `fill`, `click`, `expectVisible`, `expectText`, and `reload` steps. Controls are addressed by exact labels or accessible roles and names. It does not execute arbitrary scripts, CSS selectors, or instructions produced by a model.
+
+```sh
+npm ci
+npx playwright install chromium
+npm run journey:demo
+```
+
+The example starts disposable loopback fixtures and checks all three cases:
+
+| Case | Expected outcome |
+| --- | --- |
+| Healthy fixture | Saves a note and proves it is still visible after a reload. |
+| Persistence regression | The UI reports success, but the journey fails when the note disappears after reload. |
+| Unapproved write | The browser blocks the POST, the journey fails, and no note is saved. |
+
+The demo exits successfully only when all three outcomes match. It writes `journey.json`, `journey.md`, and a screenshot for each case under `output/journey-demo/`.
+
+For an app you own, write a matching plan using [the example JSON](journeys/save-note.json), start an isolated local test instance with fictional data, then run:
+
+```sh
+npm run journey -- --url http://127.0.0.1:4173 --plan path/to/your-journey.json --out output/your-journey
+```
+
+If the test must write data, add each exact POST endpoint to `allowedWrites` and pass `--allow-writes` intentionally. Other write methods, cross-origin requests, and redirects remain blocked. The app must use disposable data, and cleanup of a custom fixture is the operator's responsibility. Exit codes: 0 for pass, 1 for a failed journey, and 2 for setup or input errors. The ordinary `crawl` command remains read-only.
+
+This is a focused local Chromium runner, not general production automation. It does not log into third-party apps or accept open-ended model instructions.

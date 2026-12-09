@@ -7,10 +7,12 @@
     "node": ">=24"
   },
   "scripts": {
-    "test": "node --test crawler.test.mjs",
+    "test": "node --test crawler.test.mjs journey.test.mjs",
     "demo": "node demo.mjs",
     "crawl": "node cli.mjs",
-    "agent-office": "node agent-office-smoke.mjs"
+    "agent-office": "node agent-office-smoke.mjs",
+    "journey": "node journey-cli.mjs",
+    "journey:demo": "node journey-demo.mjs"
   },
   "dependencies": {
     "playwright": "1.65.2"
