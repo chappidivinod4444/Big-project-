@@ -16,6 +16,10 @@ npm start
 
 Open http://127.0.0.1:4173. The SQLite database lives under the ignored `data/` directory. Use fictional data in this pilot.
 
+## Private phone access
+
+For a single-owner workspace on your own always-on Linux server, see [private deployment](docs/private-deployment.md). Tailscale Serve authenticates access; the backend stays on loopback and the command runner remains local-only.
+
 ## What works
 
 - Separate Sales and Engineering queues with their own intake.

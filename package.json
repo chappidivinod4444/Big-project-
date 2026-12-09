@@ -9,9 +9,10 @@
   "scripts": {
     "build": "vite build",
     "start": "node src/server.ts",
-    "test": "node --test src/workflow.test.ts src/portfolio.test.ts src/server.test.ts src/engineering-runner.test.ts",
+    "test": "node --test src/workflow.test.ts src/portfolio.test.ts src/server.test.ts src/engineering-runner.test.ts src/private-access.test.ts",
     "typecheck": "tsc --noEmit",
-    "start:engineering": "node src/server.ts --engineering-runner"
+    "start:engineering": "node src/server.ts --engineering-runner",
+    "start:private": "node src/server.ts --private"
   },
   "dependencies": {
     "react": "19.3.1",

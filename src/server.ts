@@ -6,6 +6,14 @@ import { DatabaseSync } from 'node:sqlite';
 import { simulate, type Scenario } from './workflow.ts';
 import { Portfolio } from './portfolio.ts';
 import { EngineeringRunner } from './engineering-runner.ts';
+import { privateAccessFromEnv, isPrivateRequest } from './private-access.ts';
+
+const privateAccess = privateAccessFromEnv(process.env);
+if (process.argv.includes('--private') && !privateAccess) {
+  throw new Error('Set AGENT_OFFICE_PRIVATE_ORIGIN and AGENT_OFFICE_TAILSCALE_LOGIN before starting the private workspace.');
+}
+const useEngineering = process.argv.includes('--engineering-runner');
+if (privateAccess && useEngineering) throw new Error('The Engineering runner is local-only.');
 
 const assets = new URL('../dist/', import.meta.url);
 const data = process.env.AGENT_OFFICE_DATA_DIR ?? fileURLToPath(new URL('../data/', import.meta.url));
@@ -13,7 +21,7 @@ mkdirSync(data, { recursive: true });
 const db = new DatabaseSync(join(data, 'runs.sqlite'));
 db.exec('CREATE TABLE IF NOT EXISTS runs (id INTEGER PRIMARY KEY, payload TEXT NOT NULL)');
 const portfolio = new Portfolio(db);
-const engineering = process.argv.includes('--engineering-runner')
+const engineering = useEngineering
   ? new EngineeringRunner(db, fileURLToPath(new URL('../', import.meta.url)), join(data, 'proposals'), process.env.AGENT_OFFICE_CODEX_EXECUTABLE)
   : null;
 const getRuns = db.prepare('SELECT id, payload FROM runs ORDER BY id DESC LIMIT 10');
@@ -26,8 +34,15 @@ let port = requestedPort;
 let origin = '';
 
 const server = createServer(async (req, res) => {
-  // Only the local browser UI can mutate the demo database.
-  if (req.headers.host !== '127.0.0.1:' + port && req.headers.host !== 'localhost:' + port) {
+  if (privateAccess) {
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Content-Security-Policy', "default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'");
+    if (!isPrivateRequest(privateAccess, req)) {
+      res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8' }).end('Open this workspace through Tailscale using the approved account.');
+      return;
+    }
+  } else if (req.headers.host !== '127.0.0.1:' + port && req.headers.host !== 'localhost:' + port) {
     res.writeHead(403).end();
     return;
   }
@@ -35,9 +50,14 @@ const server = createServer(async (req, res) => {
     res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
     res.end(JSON.stringify(body));
   };
-  const url = new URL(req.url ?? '/', origin);
-  if (req.method === 'POST' && ![origin, 'http://localhost:' + port].includes(req.headers.origin ?? '')) {
-    return json(403, { error: 'Local UI origin required.' });
+  const target = req.url ?? '/';
+  if (!target.startsWith('/') || target.startsWith('//') || target.includes('\\')) {
+    return json(400, { error: 'Invalid request path.' });
+  }
+  const url = new URL(target, origin);
+  const writeOrigins = privateAccess ? [privateAccess.origin] : [origin, 'http://localhost:' + port];
+  if (req.method === 'POST' && !writeOrigins.includes(req.headers.origin ?? '')) {
+    return json(403, { error: 'Workspace origin required.' });
   }
   if (req.method === 'GET' && url.pathname === '/api/items') {
     return json(200, portfolio.list());
@@ -79,7 +99,7 @@ const server = createServer(async (req, res) => {
   }
   const engineeringMatch = /^\/api\/items\/([a-f0-9-]{36})\/engineering$/.exec(url.pathname);
   if (req.method === 'POST' && engineeringMatch) {
-    if (!engineering) return json(403, { error: 'Start Agent Office with the Engineering runner enabled.' });
+    if (!engineering) return json(403, { error: privateAccess ? 'The Engineering runner is local-only.' : 'Start Agent Office with the Engineering runner enabled.' });
     const mode = url.searchParams.get('mode');
     if (mode !== 'verify' && mode !== 'codex') return json(400, { error: 'Choose verification or Codex proposal.' });
     const item = portfolio.list().find(candidate => candidate.id === engineeringMatch[1] && candidate.department === 'engineering');
@@ -112,7 +132,9 @@ const server = createServer(async (req, res) => {
   try {
     const body = readFileSync(new URL(path, assets));
     res.writeHead(200, { 'Content-Type': (types[path.split('.').at(-1) ?? ''] ?? 'application/octet-stream') + '; charset=utf-8' });
-    res.end(body);
+    res.end(path === 'index.html' && privateAccess
+      ? body.toString('utf8').replace('<html lang="en">', '<html lang="en" data-workspace="private">')
+      : body);
   } catch {
     json(404, { error: 'Build the dashboard with npm run build first.' });
   }
