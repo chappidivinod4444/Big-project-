@@ -71,3 +71,33 @@ authenticate; saved data stays in the same single-owner partition. Browsers
 may cache Basic Auth until the session closes. Rotate the secret hash if
 credentials are exposed or a shared device is lost. Use Cloudflare Access
 rather than Basic Auth for separate user accounts.
+
+## Stage an update to the existing Grass Capacity Worker
+
+In the existing `agent-office` Worker's **Settings → Builds**, connect only
+`chappidivinod4444/Big-project-` if approved. Change the deployment command
+**before** saving the Git settings. Do not create another application.
+
+| Setting | Value |
+| --- | --- |
+| Branch | `release/agent-office-cloudflare` |
+| Root directory | Repository root (blank, or `/` if required) |
+| Build command | `npm run build:cloudflare` |
+| Deploy command | `npm run stage:cloudflare` |
+| Preview builds | Off |
+
+In **Build variables and secrets** (not the live runtime settings), add
+`AGENT_OFFICE_D1_ID` with the UUID of the existing `DB` binding and
+`AGENT_OFFICE_BASIC_HASH` as a secret. The second value is the lowercase hex
+SHA-256 digest of the new strong app password, not the password itself. Do not
+create or migrate a D1 database, print either value in build logs, or commit
+them. Keep Version URLs and Preview URLs disabled. If the first build runs
+before the variables are configured, it stops without uploading.
+
+The release command only uploads a version. It cannot redirect traffic or
+run migrations. Inspect the completed version and confirm `DB` still points
+at the existing database before selecting the new version in **Deployments**.
+After promotion, verify that the production URL challenges signed-out
+requests, the new credentials load the dashboard, and the existing queues
+are visible. The previous version remains the rollback target; roll back
+traffic to it if those checks fail.
