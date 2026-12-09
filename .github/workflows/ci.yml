@@ -19,3 +19,5 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+      - run: npm ci --prefix examples/browser-qa
+      - run: npm --prefix examples/browser-qa test
