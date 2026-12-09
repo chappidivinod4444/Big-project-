@@ -3,8 +3,11 @@ import { createRoot } from 'react-dom/client';
 import type { Department, WorkItem } from '../src/portfolio.ts';
 import type { EngineeringMode, EngineeringRun } from '../src/engineering-runner.ts';
 import './style.css';
+import { RunActivity } from './run-activity.tsx';
+import { FlowGraph } from './flow-graph.tsx';
+import { simulationColumns } from './flow-model.ts';
 
-type View = 'overview' | Department | 'lab';
+type View = 'overview' | Department | 'lab' | 'activity';
 type Run = { id: number; scenario: string; qa: string; events: { role: string; message: string }[] };
 const linkWorkspace = document.documentElement.dataset.workspace === 'private-link';
 const privateWorkspace = linkWorkspace || document.documentElement.dataset.workspace === 'private';
@@ -12,6 +15,7 @@ const navigation: { id: View; name: string; path: string }[] = [
   { id: 'overview', name: 'Overview', path: 'M3 3h6v6H3z M15 3h6v6h-6z M3 15h6v6H3z M15 15h6v6h-6z' },
   { id: 'sales', name: 'Sales', path: 'm4 17 6-6 4 4 6-8 M14 7h6v6' },
   { id: 'engineering', name: 'Engineering', path: 'm8 6-6 6 6 6 M16 6l6 6-6 6 M14 4l-4 16' },
+  { id: 'activity', name: 'Run activity', path: 'M4 5h6v5H4z M14 14h6v5h-6z M7 10v6h7 M14 5h6 M17 2v6' },
   { id: 'lab', name: 'Workflow lab', path: 'M9 3h6 M10 3v8l-5 7a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-7V3 M8 15h8' },
 ];
 const scenarios = [
@@ -62,6 +66,9 @@ function WorkflowLab() {
         <button key={key} disabled={busy} onClick={() => run(key)}>{label}</button>)}</div>
     </section>
     {error && <p className="error" role="alert">{error}</p>}
+    {selected && <FlowGraph key={selected.id} title="Simulated team flow"
+      description="Select a role to see the saved simulation event. These are not live agents or real messages."
+      columns={simulationColumns(selected.events, selected.qa)} />}
     <div className="two-col">
       <section className="panel" aria-label="Run timeline">
         <h2>{selected ? 'Run #' + selected.id : 'Run timeline'}</h2>
@@ -211,18 +218,19 @@ function App() {
     refresh().catch((e: Error) => setLoadError(e.message)).finally(() => setLoading(false));
   }, []);
 
-  const title = { overview: 'Workspace overview', sales: 'Sales workspace', engineering: 'Engineering workspace', lab: 'Workflow lab' }[view];
+  const title = { overview: 'Workspace overview', sales: 'Sales workspace', engineering: 'Engineering workspace', lab: 'Workflow lab', activity: 'Run activity' }[view];
   const subtitle = {
     overview: 'Separate teams. A clear path from customer requests to product work.',
     sales: 'Run prospect research and customer work independently of the development queue.',
     engineering: 'Take work directly or receive an approved, linked request from Sales.',
+    activity: 'Trace approved handoffs and open the browser checks that already ran.',
     lab: 'Inspect example agent handoffs and release gates without using model credits.',
   }[view];
 
   return <div className="app">
     <aside className="sidebar">
       <div className="brand"><span className="brand-icon" aria-hidden="true">∴</span><div><strong>Agent Office</strong><small>{privateWorkspace ? 'PRIVATE WORKSPACE' : 'LOCAL WORKSPACE'}</small></div></div>
-      <nav aria-label="Workspace navigation"><span className="nav-label">WORKSPACE</span>{navigation.map(link =>
+      <nav className="workspace-nav" aria-label="Workspace navigation"><span className="nav-label">WORKSPACE</span>{navigation.map(link =>
         <button key={link.id} aria-current={view === link.id ? 'page' : undefined} onClick={() => setView(link.id)}>
           <svg aria-hidden="true" className="nav-glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={link.path} /></svg>{link.name}</button>)}</nav>
       <div className="sidebar-footer"><span className="status-dot" /> {privateWorkspace ? 'Private pilot' : 'Local pilot'}</div>
@@ -232,7 +240,7 @@ function App() {
       <div className="topline"><span>WORKSPACE <span aria-hidden="true">/</span> {navigation.find(link => link.id === view)?.name.toUpperCase()}</span><span className="badge">PILOT</span></div>
       <header className="hero"><span className="eyebrow">AGENT OPERATIONS</span><h1>{title}</h1><p>{subtitle}</p></header>
       {loadError && <p className="error" role="alert">{loadError}</p>}
-      {loading && view !== 'lab' && <p role="status">Loading workspace…</p>}
+      {loading && view !== 'lab' && view !== 'activity' && <p role="status">Loading workspace…</p>}
       {!loading && !loadError && view === 'overview' && <>
         <div className="metrics">
           <section className="panel metric"><span>Sales work</span><strong>{items.filter(i => i.department === 'sales').length}</strong><button onClick={() => setView('sales')}>Open Sales <span aria-hidden="true">→</span></button></section>
@@ -249,6 +257,7 @@ function App() {
       {!loading && !loadError && (view === 'sales' || view === 'engineering') &&
         <DepartmentQueue key={view} department={view} items={items} refresh={refresh} />}
       {view === 'lab' && <WorkflowLab />}
+      {view === 'activity' && <RunActivity items={items} loadError={loadError} />}
     </main>
   </div>;
 }

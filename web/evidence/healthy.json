@@ -1,0 +1,58 @@
+{
+  "name": "Save a project note and verify persistence",
+  "passed": true,
+  "steps": [
+    {
+      "step": 1,
+      "action": "goto",
+      "label": "Open /",
+      "status": "passed",
+      "durationMs": 69
+    },
+    {
+      "step": 2,
+      "action": "expectVisible",
+      "label": "Verify visible heading: Project Notes",
+      "status": "passed",
+      "durationMs": 84
+    },
+    {
+      "step": 3,
+      "action": "fill",
+      "label": "Fill the Note title field",
+      "status": "passed",
+      "durationMs": 26
+    },
+    {
+      "step": 4,
+      "action": "click",
+      "label": "Click Save note",
+      "status": "passed",
+      "durationMs": 45
+    },
+    {
+      "step": 5,
+      "action": "expectText",
+      "label": "Verify visible text: Note saved",
+      "status": "passed",
+      "durationMs": 29
+    },
+    {
+      "step": 6,
+      "action": "reload",
+      "label": "Reload the page",
+      "status": "passed",
+      "durationMs": 20
+    },
+    {
+      "step": 7,
+      "action": "expectText",
+      "label": "Verify visible text: Verify the draft stays saved",
+      "status": "passed",
+      "durationMs": 26
+    }
+  ],
+  "plannedSteps": 7,
+  "policy": [],
+  "browserErrors": 0
+}

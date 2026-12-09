@@ -1,0 +1,40 @@
+{
+  "scope": "Local Agent Office pilot with fictional data",
+  "startPath": "/",
+  "pageLimit": 12,
+  "truncated": false,
+  "passed": true,
+  "pages": [
+    {
+      "path": "/",
+      "status": 200,
+      "title": "Agent Office",
+      "hasHeading": true,
+      "issues": []
+    },
+    {
+      "path": "/",
+      "view": "Sales",
+      "status": 200,
+      "title": "Agent Office",
+      "hasHeading": true,
+      "issues": []
+    },
+    {
+      "path": "/",
+      "view": "Engineering",
+      "status": 200,
+      "title": "Agent Office",
+      "hasHeading": true,
+      "issues": []
+    },
+    {
+      "path": "/",
+      "view": "Workflow lab",
+      "status": 200,
+      "title": "Agent Office",
+      "hasHeading": true,
+      "issues": []
+    }
+  ]
+}

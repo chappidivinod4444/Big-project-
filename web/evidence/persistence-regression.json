@@ -1,0 +1,59 @@
+{
+  "name": "Save a project note and verify persistence",
+  "passed": false,
+  "steps": [
+    {
+      "step": 1,
+      "action": "goto",
+      "label": "Open /",
+      "status": "passed",
+      "durationMs": 25
+    },
+    {
+      "step": 2,
+      "action": "expectVisible",
+      "label": "Verify visible heading: Project Notes",
+      "status": "passed",
+      "durationMs": 44
+    },
+    {
+      "step": 3,
+      "action": "fill",
+      "label": "Fill the Note title field",
+      "status": "passed",
+      "durationMs": 8
+    },
+    {
+      "step": 4,
+      "action": "click",
+      "label": "Click Save note",
+      "status": "passed",
+      "durationMs": 37
+    },
+    {
+      "step": 5,
+      "action": "expectText",
+      "label": "Verify visible text: Note saved",
+      "status": "passed",
+      "durationMs": 27
+    },
+    {
+      "step": 6,
+      "action": "reload",
+      "label": "Reload the page",
+      "status": "passed",
+      "durationMs": 15
+    },
+    {
+      "step": 7,
+      "action": "expectText",
+      "label": "Verify visible text: Verify the draft stays saved",
+      "status": "failed",
+      "durationMs": 5001,
+      "reason": "Expected visible content was not found."
+    }
+  ],
+  "plannedSteps": 7,
+  "policy": [],
+  "browserErrors": 0
+}

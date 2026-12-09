@@ -24,7 +24,8 @@ To run the dashboard and queues without an always-on PC, see [Cloudflare deploym
 
 - Separate Sales and Engineering queues with their own intake.
 - Explicit Sales-to-Engineering handoff: copy a request once, with a link to the original.
-- A separate workflow lab demonstrates quota handoff, warnings, uncertain writer state, and failed test gates.
+- Run activity shows saved Sales-to-Engineering handoffs and completed Browser QA runs with downloadable results.
+- A separate workflow lab visualizes simulated team events and demonstrates quota handoff, warnings, uncertain writer state, and failed test gates.
 - Unit tests cover queue independence, duplicate handoffs, and failover/release rules. GitHub Actions is configured for Windows and Linux.
 
 The lab is a simulation, not production automation. Engineering can run opt-in repository checks and request a local Codex proposal for Browser QA. CRM, team authentication, production deployments, and live outreach are not implemented. See the [product plan](docs/product-plan.md) for scope, security boundaries, and release criteria.

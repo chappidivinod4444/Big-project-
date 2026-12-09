@@ -1,0 +1,40 @@
+{
+  "name": "Save a project note and verify persistence",
+  "passed": false,
+  "steps": [
+    {
+      "step": 1,
+      "action": "goto",
+      "label": "Open /",
+      "status": "passed",
+      "durationMs": 19
+    },
+    {
+      "step": 2,
+      "action": "expectVisible",
+      "label": "Verify visible heading: Project Notes",
+      "status": "passed",
+      "durationMs": 26
+    },
+    {
+      "step": 3,
+      "action": "fill",
+      "label": "Fill the Note title field",
+      "status": "passed",
+      "durationMs": 8
+    },
+    {
+      "step": 4,
+      "action": "click",
+      "label": "Click Save note",
+      "status": "failed",
+      "durationMs": 36,
+      "reason": "Unapproved POST request blocked."
+    }
+  ],
+  "plannedSteps": 7,
+  "policy": [
+    "Unapproved POST request blocked."
+  ],
+  "browserErrors": 0
+}

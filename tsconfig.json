@@ -11,5 +11,5 @@
     "lib": ["ES2024", "DOM", "DOM.Iterable"],
     "skipLibCheck": true
   },
-  "include": ["src/**/*.ts", "web/**/*.tsx", "hosted/**/*.ts"]
+  "include": ["src/**/*.ts", "web/**/*.tsx", "web/**/*.ts", "hosted/**/*.ts"]
 }
