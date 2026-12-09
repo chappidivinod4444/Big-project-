@@ -1,6 +1,7 @@
 import React, { useEffect, useState, type FormEvent } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { Department, WorkItem } from '../src/portfolio.ts';
+import type { EngineeringMode, EngineeringRun } from '../src/engineering-runner.ts';
 import './style.css';
 
 type View = 'overview' | Department | 'lab';
@@ -78,6 +79,26 @@ function WorkflowLab() {
   </>;
 }
 
+type EngineeringState = { enabled: boolean; canUseCodex: boolean; runs: EngineeringRun[] };
+
+function EngineeringActions({ item, state, onRun, busy }: {
+  item: WorkItem; state?: EngineeringState; onRun: (item: WorkItem, mode: EngineeringMode) => void; busy: boolean;
+}) {
+  const recent = state?.runs.find(run => run.itemId === item.id);
+  return <div className="engineering-actions">
+    {state?.enabled && <div className="button-row">
+      <button disabled={busy} onClick={() => onRun(item, 'verify')}>Run repository checks</button>
+      <button disabled={busy || !state.canUseCodex} onClick={() => onRun(item, 'codex')}>Ask Codex for a Browser QA patch</button>
+    </div>}
+    {recent && <div className="run-evidence" role="status">
+      <strong>{recent.mode === 'verify' ? 'Repository checks' : 'Codex proposal'} · {recent.status.replace('_', ' ')}</strong>
+      <p>{recent.summary}{recent.commit ? ' Commit: ' + recent.commit.slice(0, 7) + '.' : ''}</p>
+      {recent.patchReady && <a href={'/api/engineering/runs/' + recent.id + '/patch'}>Download patch for review</a>}
+      {recent.workspaceRetained && <p>Isolated worktree retained. Confirm the prior process has stopped before retrying.</p>}
+    </div>}
+  </div>;
+}
+
 function DepartmentQueue({ department, items, refresh }: { department: Department; items: WorkItem[]; refresh: () => Promise<void> }) {
   const [creating, setCreating] = useState(false);
   const [confirmId, setConfirmId] = useState<string>();
@@ -88,6 +109,25 @@ function DepartmentQueue({ department, items, refresh }: { department: Departmen
   const label = isSales ? 'Sales' : 'Engineering';
   const rows = items.filter(item => item.department === department);
   const linked = new Set(items.map(item => item.sourceId).filter(Boolean));
+  const [engineering, setEngineering] = useState<EngineeringState>();
+  const [runItem, setRunItem] = useState<string>();
+  useEffect(() => {
+    if (isSales) return;
+    let active = true;
+    api<EngineeringState>('/api/engineering/runs').then(state => { if (active) setEngineering(state); })
+      .catch((e: Error) => { if (active) setError(e.message); });
+    return () => { active = false; };
+  }, [isSales]);
+
+  async function runEngineering(item: WorkItem, mode: EngineeringMode) {
+    setRunItem(item.id);
+    setError('');
+    try {
+      await api('/api/items/' + encodeURIComponent(item.id) + '/engineering?mode=' + mode, { method: 'POST' });
+      setEngineering(await api<EngineeringState>('/api/engineering/runs'));
+    } catch (e) { setError(e instanceof Error ? e.message : 'Engineering run could not start.'); }
+    finally { setRunItem(undefined); }
+  }
 
   async function create(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -124,6 +164,11 @@ function DepartmentQueue({ department, items, refresh }: { department: Departmen
       </button></div>
     {error && <p className="error" role="alert">{error}</p>}
     {feedback && <p className="success" role="status">{feedback}</p>}
+    {!isSales && engineering && <p className="muted">{!engineering.enabled
+      ? 'Repository checks are off. Start the app with the Engineering runner enabled.'
+      : !engineering.canUseCodex ? 'Repository checks are available. Configure a signed-in Codex CLI to request a patch.'
+      : 'Codex proposals are limited to Browser QA and require review before use.'}</p>}
+    {runItem && <p role="status">Engineering run in progress…</p>}
     {creating && <form className="compose" onSubmit={create}>
       <label>Title<input name="title" autoFocus required maxLength={120} placeholder={isSales ? 'Qualify a new opportunity' : 'Improve CSV exports'} /></label>
       <label>Details<textarea name="detail" rows={3} maxLength={2000} placeholder="Add the context this team needs." /></label>
@@ -137,6 +182,7 @@ function DepartmentQueue({ department, items, refresh }: { department: Departmen
           <button onClick={() => setConfirmId(item.id)} disabled={busy}>Request Engineering</button> :
           <span className="badge">Engineering intake</span>}
       </div>
+      {!isSales && <EngineeringActions item={item} state={engineering} onRun={runEngineering} busy={Boolean(runItem)} />}
       {confirmId === item.id && <div className="confirm">
         <p>Copy this item’s title and details to Engineering? Check that they don’t contain sensitive customer information.</p>
         <div className="button-row">
