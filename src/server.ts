@@ -5,6 +5,7 @@ import { mkdirSync, readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { simulate, type Scenario } from './workflow.ts';
 import { Portfolio } from './portfolio.ts';
+import { EngineeringRunner } from './engineering-runner.ts';
 
 const assets = new URL('../dist/', import.meta.url);
 const data = process.env.AGENT_OFFICE_DATA_DIR ?? fileURLToPath(new URL('../data/', import.meta.url));
@@ -12,6 +13,9 @@ mkdirSync(data, { recursive: true });
 const db = new DatabaseSync(join(data, 'runs.sqlite'));
 db.exec('CREATE TABLE IF NOT EXISTS runs (id INTEGER PRIMARY KEY, payload TEXT NOT NULL)');
 const portfolio = new Portfolio(db);
+const engineering = process.argv.includes('--engineering-runner')
+  ? new EngineeringRunner(db, fileURLToPath(new URL('../', import.meta.url)), join(data, 'proposals'), process.env.AGENT_OFFICE_CODEX_EXECUTABLE)
+  : null;
 const getRuns = db.prepare('SELECT id, payload FROM runs ORDER BY id DESC LIMIT 10');
 const saveRun = db.prepare('INSERT INTO runs (payload) VALUES (?)');
 const types: Record<string, string> = { html: 'text/html', js: 'text/javascript', css: 'text/css' };
@@ -69,6 +73,28 @@ const server = createServer(async (req, res) => {
   if (req.method === 'POST' && handoffMatch) {
     const linked = portfolio.handoff(handoffMatch[1]);
     return linked ? json(200, linked) : json(404, { error: 'Sales request not found.' });
+  }
+  if (req.method === 'GET' && url.pathname === '/api/engineering/runs') {
+    return json(200, { enabled: Boolean(engineering), canUseCodex: Boolean(engineering?.canUseCodex), runs: engineering?.list() ?? [] });
+  }
+  const engineeringMatch = /^\/api\/items\/([a-f0-9-]{36})\/engineering$/.exec(url.pathname);
+  if (req.method === 'POST' && engineeringMatch) {
+    if (!engineering) return json(403, { error: 'Start Agent Office with the Engineering runner enabled.' });
+    const mode = url.searchParams.get('mode');
+    if (mode !== 'verify' && mode !== 'codex') return json(400, { error: 'Choose verification or Codex proposal.' });
+    const item = portfolio.list().find(candidate => candidate.id === engineeringMatch[1] && candidate.department === 'engineering');
+    if (!item) return json(404, { error: 'Engineering work item not found.' });
+    if (engineering.busy) return json(409, { error: 'An Engineering run is already in progress.' });
+    try { return json(200, await engineering.run(item, mode)); }
+    catch { return json(500, { error: 'The Engineering run could not be recorded.' }); }
+  }
+  const patchMatch = /^\/api\/engineering\/runs\/([a-f0-9-]{36})\/patch$/.exec(url.pathname);
+  if (req.method === 'GET' && patchMatch) {
+    const patch = await engineering?.patch(patchMatch[1]);
+    if (!patch) return json(404, { error: 'No patch is available for this run.' });
+    res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store',
+      'Content-Disposition': 'attachment; filename="browser-qa-proposal.patch"', 'X-Content-Type-Options': 'nosniff' });
+    return res.end(patch);
   }
   if (req.method === 'GET' && url.pathname === '/api/runs') {
     return json(200, getRuns.all().map(row => ({ id: row.id, ...JSON.parse(String(row.payload)) })));

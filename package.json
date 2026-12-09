@@ -9,8 +9,9 @@
   "scripts": {
     "build": "vite build",
     "start": "node src/server.ts",
-    "test": "node --test src/workflow.test.ts src/portfolio.test.ts src/server.test.ts",
-    "typecheck": "tsc --noEmit"
+    "test": "node --test src/workflow.test.ts src/portfolio.test.ts src/server.test.ts src/engineering-runner.test.ts",
+    "typecheck": "tsc --noEmit",
+    "start:engineering": "node src/server.ts --engineering-runner"
   },
   "dependencies": {
     "react": "19.3.1",

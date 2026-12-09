@@ -78,3 +78,6 @@ textarea { resize:vertical; }
   .work-row { flex-direction:column; }
   .hero { margin-top:22px; }
 }
+.engineering-actions{margin-top:.65rem}
+.run-evidence{margin-top:.6rem;padding:.65rem .8rem;border:1px solid var(--line);border-radius:8px;background:#f6f8fc}
+.run-evidence a{color:var(--brand);font-weight:650}
