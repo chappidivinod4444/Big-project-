@@ -1,6 +1,7 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { chromium } from 'playwright';
+import { reserveOutput } from './output.mjs';
 
 const acceptedHosts = new Set(['127.0.0.1', 'localhost', '[::1]']);
 const ignoredExtensions = /\.(?:zip|tar|gz|exe|msi|pdf|png|jpe?g|gif|webp|svg|css|js|json|xml|mp[34]|woff2?)$/i;
@@ -37,6 +38,11 @@ async function discoverLinks(page, scope, from) {
   return [...new Set(links.map(link => crawlableLink(link, from, scope)).filter(Boolean))];
 }
 
+export function crawlStatus(pages, truncated) {
+  if (pages.some(page => page.issues.length)) return 'fail';
+  return truncated || !pages.length ? 'incomplete' : 'pass';
+}
+
 export async function crawl({ url, maxPages = 12, out, launch = {}, navButtons = [] }) {
   if (!Number.isInteger(maxPages) || maxPages < 1 || maxPages > 30) throw new Error('Page limit must be an integer from 1 to 30.');
   const start = localTarget(url);
@@ -48,8 +54,9 @@ export async function crawl({ url, maxPages = 12, out, launch = {}, navButtons =
   const queue = [{ href: start.href, label: null }, ...Array.from(new Set(navButtons), label => ({ href: start.href, label }))];
   const scheduled = new Set(queue.map(({ href, label }) => workKey(href, label)));
   const pages = [];
-  const screenshots = join(out, 'screenshots');
-  await mkdir(screenshots, { recursive: true });
+  const output = await reserveOutput(out);
+  const screenshots = join(output, 'screenshots');
+  await mkdir(screenshots);
   const browser = await chromium.launch(launch);
 
   try {
@@ -136,20 +143,23 @@ export async function crawl({ url, maxPages = 12, out, launch = {}, navButtons =
     await browser.close();
   }
 
+  const truncated = queue.length > 0;
+  const status = crawlStatus(pages, truncated);
   const report = {
     scope: start.origin,
     startPath: start.pathname,
     pageLimit: maxPages,
-    truncated: queue.length > 0,
-    passed: pages.length > 0 && pages.every(page => page.issues.length === 0),
+    truncated,
+    status,
+    passed: status === 'pass',
     pages,
   };
-  await writeFile(join(out, 'report.json'), JSON.stringify(report, null, 2) + '\n');
+  await writeFile(join(output, 'report.json'), JSON.stringify(report, null, 2) + '\n', { flag: 'wx' });
   const md = [
     '# Browser QA report',
     '',
-    '**Result:** ' + (report.passed ? 'PASS' : 'FAIL'),
-    '**Coverage:** ' + pages.length + ' route(s)' + (report.truncated ? ' (page limit reached; more routes exist)' : ''),
+    '**Result:** ' + report.status.toUpperCase(),
+    '**Coverage:** ' + pages.length + ' checks run' + (report.truncated ? ' (page limit reached; discovered checks remain)' : ''),
     '',
     ...pages.flatMap(p => [
       '## ' + JSON.stringify(p.path + (p.view ? ' / ' + p.view : '')),
@@ -159,6 +169,6 @@ export async function crawl({ url, maxPages = 12, out, launch = {}, navButtons =
       '',
     ]),
   ];
-  await writeFile(join(out, 'report.md'), md.join('\n') + '\n');
+  await writeFile(join(output, 'report.md'), md.join('\n'), { flag: 'wx' });
   return report;
 }

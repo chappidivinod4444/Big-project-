@@ -123,6 +123,35 @@ test('hosted queues and the Workflow Lab write to SQLite; handoffs are idempoten
   }
 });
 
+test('hosted intake retries preserve one receipt per owner and reject a changed draft', async () => {
+  const env = fakeEnv();
+  try {
+    const jwt = await token();
+    const other = await token({ sub: 'other-fixture-owner' });
+    const data = { department: 'sales', title: 'Fictional lead', detail: '', requestId: crypto.randomUUID() };
+    const post = (input: object, assertion = jwt) =>
+      call(env, '/api/items/intake', assertion, {
+        method: 'POST', headers: { Origin: origin, 'Content-Type': 'application/json' },
+        body: JSON.stringify(input),
+      });
+    assert.equal((await post({ ...data, requestId: undefined })).status, 400);
+    assert.equal((await post({ ...data, requestId: 'not-a-reference' })).status, 400);
+    const first = await post(data);
+    const retry = await post(data);
+    assert.equal(first.status, 201);
+    assert.equal(retry.status, 201);
+    const saved = await first.json();
+    assert.deepEqual(await retry.json(), saved);
+    assert.equal((await post({ ...data, detail: 'Changed' })).status, 409);
+    const isolated = await post({ ...data, title: 'Different owner' }, other);
+    assert.equal(isolated.status, 201);
+    assert.deepEqual(await (await call(env, '/api/items', jwt)).json(), [saved]);
+    assert.equal((await (await call(env, '/api/items', other)).json())[0].title, 'Different owner');
+  } finally {
+    env.sqlite.close();
+  }
+});
+
 test('private-link mode serves only a sign-in page until the owner unlocks with a strong key', async () => {
   const key = Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString('base64url');
   const digest = Buffer.from(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(key))).toString('hex');

@@ -20,6 +20,10 @@ Open http://127.0.0.1:4173. The SQLite database lives under the ignored `data/` 
 
 To run the dashboard and queues without an always-on PC, see [Cloudflare deployment](docs/cloudflare-deployment.md). The desktop command runner stays local.
 
+## Release and handoff
+
+Start with the [release and handoff guide](docs/release-handoff.md) for verified workflows, clean-install and browser checks, operator transfer, and open public-launch gates. The hosted workspace remains private.
+
 ## What works
 
 - Separate Sales and Engineering queues with their own intake.

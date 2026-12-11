@@ -9,6 +9,7 @@
   "scripts": {
     "build": "vite build",
     "start": "node src/server.ts",
+    "test:release-browser": "node examples/browser-qa/office-release-smoke.mjs",
     "test": "node --test src/workflow.test.ts src/portfolio.test.ts src/server.test.ts src/engineering-runner.test.ts hosted/worker.test.ts web/flow-model.test.ts web/engineering-status.test.ts hosted/stage-cloudflare.test.mjs",
     "typecheck": "tsc --noEmit",
     "start:engineering": "node src/server.ts --engineering-runner",
@@ -26,6 +27,6 @@
     "@types/react-dom": "19.3.0",
     "typescript": "7.0.2",
     "vite": "8.4.2",
-    "wrangler": "4.119.0"
+    "wrangler": "4.173.1"
   }
 }

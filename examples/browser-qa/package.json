@@ -9,6 +9,7 @@
   "scripts": {
     "test": "node --test crawler.test.mjs journey.test.mjs",
     "demo": "node demo.mjs",
+    "test:browser-evidence": "node evidence-smoke.mjs",
     "crawl": "node cli.mjs",
     "agent-office": "node agent-office-smoke.mjs",
     "journey": "node journey-cli.mjs",

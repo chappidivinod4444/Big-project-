@@ -82,7 +82,7 @@ export async function planWithCodex(report, goal, out) {
       child.stdin.end(prompt);
     });
     const answer = validatedPlan(JSON.parse(await readFile(resultPath, 'utf8')), report);
-    await writeFile(join(out, 'codex-plan.json'), JSON.stringify(answer, null, 2) + '\n');
+    await writeFile(join(out, 'codex-plan.json'), JSON.stringify(answer, null, 2) + '\n', { flag: 'wx' });
     return answer;
   } finally {
     await rm(dir, { recursive: true, force: true });

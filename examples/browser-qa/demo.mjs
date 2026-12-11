@@ -3,13 +3,14 @@ import { parseArgs } from 'node:util';
 import { crawl } from './crawler.mjs';
 import { startFixture } from './fixture.mjs';
 import { planWithCodex } from './plan.mjs';
+import { freshOutput, reserveOutput } from './output.mjs';
 
 try {
   const { values } = parseArgs({ options: {
     codex: { type: 'boolean', default: false },
-    out: { type: 'string', default: 'output/demo' },
+    out: { type: 'string' },
   } });
-  const outputs = resolve(values.out);
+  const outputs = await reserveOutput(values.out === undefined ? await freshOutput('demo') : resolve(values.out));
   const results = [];
   for (const defect of [false, true]) {
     const lab = await startFixture({ defect });
@@ -20,7 +21,7 @@ try {
         launch: process.env.QA_BROWSER_EXECUTABLE ? { executablePath: process.env.QA_BROWSER_EXECUTABLE } : {},
       });
       const issues = report.pages.reduce((sum, page) => sum + page.issues.length, 0);
-      console.log((defect ? 'Intentional defects' : 'Healthy') + ': ' + (report.passed ? 'PASS' : 'FAIL') + ' across ' + report.pages.length + ' routes, ' + issues + ' findings.');
+      console.log((defect ? 'Intentional defects' : 'Healthy') + ': ' + report.status.toUpperCase() + ' across ' + report.pages.length + ' routes, ' + issues + ' findings.');
       results.push({ report, out });
     } finally {
       await lab.close();
@@ -28,7 +29,7 @@ try {
   }
   const [healthy, broken] = results;
   const findings = new Set(broken.report.pages.flatMap(p => p.issues.map(i => i.check)));
-  if (!healthy.report.passed || healthy.report.pages.length !== 3 || broken.report.passed ||
+  if (!healthy.report.passed || healthy.report.pages.length !== 3 || broken.report.status !== 'fail' ||
       broken.report.pages.length !== 4 || !['http', 'heading', 'mobile-overflow', 'browser-error'].every(check => findings.has(check))) {
     throw new Error('Demo did not establish the expected pass/fail behavior.');
   }

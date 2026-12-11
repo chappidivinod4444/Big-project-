@@ -1,6 +1,7 @@
 import { ownerFor, type AccessConfig } from './identity.ts';
 import { simulate, type Scenario } from '../src/workflow.ts';
 import type { WorkItem } from '../src/portfolio.ts';
+import { intakeConflictMessage, parseIntake, sameIntake } from '../src/intake.ts';
 import type { JWTVerifyGetKey } from 'jose';
 import { basicAuthorized, basicEnabled, type BasicConfig } from './basic-auth.ts';
 import { linkEnabled, matchesPrivateKey, sessionKey, sessionCookie, unlockPage, unlockCSS, unlockJS, type LinkConfig } from './private-link.ts';
@@ -141,30 +142,25 @@ export function createWorker(testKeys?: JWTVerifyGetKey) {
           ).all<WorkItem>();
           return json(200, results);
         }
-        if (path === '/api/items' && method === 'POST') {
+        if ((path === '/api/items' || path === '/api/items/intake') && method === 'POST') {
           if (request.headers.get('Content-Type')?.split(';', 1)[0]?.trim().toLowerCase() !== 'application/json') {
             return json(415, { error: 'JSON content required.' });
           }
           let input;
           try {
-            input = await readJson(request) as Record<string, unknown> | null;
+            input = parseIntake(await readJson(request));
           } catch (error) {
-            return error instanceof PayloadTooLarge
-              ? json(413, { error: 'Request too large.' }) : json(400, { error: 'Invalid JSON.' });
+            return error instanceof PayloadTooLarge ? json(413, { error: 'Request too large.' }) : json(400, { error: 'Invalid JSON.' });
           }
-          if (!input || (input.department !== 'sales' && input.department !== 'engineering') ||
-              typeof input.title !== 'string' || typeof input.detail !== 'string') {
-            return json(400, { error: 'Department, title, and details are required.' });
-          }
-          const title = input.title.trim(), detail = input.detail.trim();
-          if (!title || title.length > 120 || detail.length > 2000) {
-            return json(400, { error: 'Enter a title of 1–120 characters and details of up to 2,000 characters.' });
-          }
-          const item: WorkItem = { id: crypto.randomUUID(), department: input.department,
-            title, detail, sourceId: null, createdAt: new Date().toISOString() };
-          await query('INSERT INTO work_items (owner, id, department, title, detail, source_id, created_at) VALUES (?, ?, ?, ?, ?, NULL, ?)',
-            owner, item.id, item.department, item.title, item.detail, item.createdAt).run();
-          return json(201, item);
+          if (!input || (path === '/api/items/intake' && !input.requestId)) return json(400, { error: 'Provide a department, a title of 1–120 characters, details of up to 2,000 characters, and a valid save reference if supplied.' });
+          const item: WorkItem = { id: input.requestId ?? crypto.randomUUID(), department: input.department,
+            title: input.title, detail: input.detail, sourceId: null, createdAt: new Date().toISOString() };
+          const inserted = await query(`INSERT INTO work_items (owner, id, department, title, detail, source_id, created_at)
+            VALUES (?, ?, ?, ?, ?, NULL, ?) ON CONFLICT (owner, id) DO NOTHING
+            RETURNING ${columns}`, owner, item.id, item.department, item.title, item.detail, item.createdAt).first<WorkItem>();
+          if (inserted) return json(201, inserted);
+          const existing = await query(`SELECT ${columns} FROM work_items WHERE owner = ? AND id = ?`, owner, item.id).first<WorkItem>();
+          return existing && sameIntake(existing, item) ? json(201, existing) : json(409, { error: intakeConflictMessage });
         }
         const handoff = handoffPath.exec(path);
         if (handoff && method === 'POST') {

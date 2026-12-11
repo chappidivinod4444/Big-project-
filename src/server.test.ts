@@ -31,11 +31,18 @@ test('local API saves separate queues and guards the approved handoff', { timeou
       headers: { Origin: requestOrigin, 'Content-Type': 'application/json' },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
-    const sales = await post('/api/items', { department: 'sales', title: 'Customer problem', detail: 'Fictional data' });
+    const salesDraft = { department: 'sales', title: 'Customer problem', detail: 'Fictional data', requestId: crypto.randomUUID() };
+    assert.equal((await post('/api/items/intake', { ...salesDraft, requestId: null })).status, 400);
+    assert.equal((await post('/api/items/intake', { ...salesDraft, requestId: undefined })).status, 400);
+    const sales = await post('/api/items/intake', salesDraft);
     const engineering = await post('/api/items', { department: 'engineering', title: 'Maintenance task', detail: '' });
     assert.equal(sales.status, 201);
     assert.equal(engineering.status, 201);
     const item = await sales.json();
+    const replay = await post('/api/items/intake', salesDraft);
+    assert.equal(replay.status, 201);
+    assert.deepEqual(await replay.json(), item);
+    assert.equal((await post('/api/items/intake', { ...salesDraft, title: 'Changed draft' })).status, 409);
     const path = '/api/items/' + item.id + '/handoff';
     assert.equal((await post(path, undefined, 'https://example.com')).status, 403);
     const issued = await post(path);

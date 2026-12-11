@@ -5,6 +5,7 @@ import { mkdirSync, readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { simulate, type Scenario } from './workflow.ts';
 import { Portfolio } from './portfolio.ts';
+import { IntakeConflict, parseIntake } from './intake.ts';
 import { EngineeringRunner } from './engineering-runner.ts';
 
 const assets = new URL('../dist/', import.meta.url);
@@ -42,7 +43,7 @@ const server = createServer(async (req, res) => {
   if (req.method === 'GET' && url.pathname === '/api/items') {
     return json(200, portfolio.list());
   }
-  if (req.method === 'POST' && url.pathname === '/api/items') {
+  if (req.method === 'POST' && (url.pathname === '/api/items' || url.pathname === '/api/items/intake')) {
     if (req.headers['content-type']?.split(';')[0] !== 'application/json') {
       return json(415, { error: 'JSON content required.' });
     }
@@ -58,15 +59,12 @@ const server = createServer(async (req, res) => {
         }
         chunks.push(buffer);
       }
-      const input = JSON.parse(Buffer.concat(chunks).toString('utf8'));
-      if (!input || !['sales', 'engineering'].includes(input.department) ||
-          typeof input.title !== 'string' || typeof input.detail !== 'string') {
-        return json(400, { error: 'Department, title, and details are required.' });
-      }
-      return json(201, portfolio.add(input.department, input.title, input.detail));
+      const input = parseIntake(JSON.parse(Buffer.concat(chunks).toString('utf8')));
+      if (!input || (url.pathname === '/api/items/intake' && !input.requestId)) return json(400, { error: 'Provide a department, a title of 1–120 characters, details of up to 2,000 characters, and a valid save reference if supplied.' });
+      return json(201, portfolio.add(input.department, input.title, input.detail, input.requestId));
     } catch (error) {
-      return json(error instanceof TypeError || error instanceof RangeError || error instanceof SyntaxError ? 400 : 500,
-        { error: error instanceof RangeError ? error.message : 'Could not save the work item.' });
+      if (error instanceof IntakeConflict) return json(409, { error: error.message });
+      return json(error instanceof SyntaxError ? 400 : 500, { error: 'Could not save the work item.' });
     }
   }
   const handoffMatch = /^\/api\/items\/([a-f0-9-]{36})\/handoff$/.exec(url.pathname);

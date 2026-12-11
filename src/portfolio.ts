@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
+import { IntakeConflict, sameIntake } from './intake.ts';
 
 export type Department = 'sales' | 'engineering';
 export interface WorkItem {
@@ -36,13 +37,20 @@ export class Portfolio {
     `).all() as unknown as WorkItem[];
   }
 
-  add(department: Department, title: string, detail: string): WorkItem {
-    const item = { id: randomUUID(), department, title: title.trim(), detail: detail.trim(), sourceId: null, createdAt: new Date().toISOString() };
+  add(department: Department, title: string, detail: string, requestId?: string): WorkItem {
+    const item = { id: requestId ?? randomUUID(), department, title: title.trim(), detail: detail.trim(), sourceId: null, createdAt: new Date().toISOString() };
     if (!item.title || item.title.length > 120 || item.detail.length > 2000) {
       throw new RangeError('Enter a title of 1–120 characters and details of up to 2,000 characters.');
     }
-    this.db.prepare('INSERT INTO work_items VALUES (?, ?, ?, ?, ?, ?)').run(item.id, item.department, item.title, item.detail, item.sourceId, item.createdAt);
-    return item;
+    const write = this.db.prepare('INSERT INTO work_items VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO NOTHING')
+      .run(item.id, item.department, item.title, item.detail, item.sourceId, item.createdAt);
+    if (write.changes) return item;
+    const existing = this.db.prepare(`
+      SELECT id, department, title, detail, source_id AS sourceId, created_at AS createdAt
+      FROM work_items WHERE id = ?
+    `).get(item.id) as unknown as WorkItem | undefined;
+    if (!existing || !sameIntake(existing, item)) throw new IntakeConflict();
+    return existing;
   }
 
   handoff(salesId: string): WorkItem | undefined {

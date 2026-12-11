@@ -7,7 +7,7 @@ A local Playwright runner that discovers visible links, walks an approved demo a
 1. Start an app you own in a disposable local test environment.
 2. Point the runner at an explicit loopback URL. It visits rendered same-origin links, up to 30 pages, and optionally checks named navigation buttons inside a navigation landmark.
 3. Review HTTP responses, visible page headings, uncaught browser errors, and horizontal overflow at a 390px viewport.
-4. Read `report.md` or `report.json` and inspect the local screenshots. A failing crawl exits with code 1.
+4. Open the report path printed by the runner. Check the outcome, checked routes and screenshots before treating a run as evidence.
 5. Optionally ask the installed Codex CLI for a follow-up test plan. The runner sends only route paths, HTTP statuses, failed check categories, and your goal. It does not send titles, HTML, raw browser messages, or screenshots. Review the plan; its instructions are never executed by the runner.
 
 This is functional UI QA, not a security scanner or a substitute for scripted business-process tests. The generic crawler blocks cross-origin traffic, WebSockets, non-read HTTP methods, downloads, and server redirects. It does not fill forms or click unlisted buttons. Use fictional data: same-origin GET routes in the app must be safe, and local screenshots can contain whatever the app renders. Third-party assets or CDN-dependent apps may not render fully in this intentionally restricted mode.
@@ -23,7 +23,7 @@ npm test
 npm run demo
 ```
 
-The demo starts two temporary applications, confirms the healthy fixture passes, and confirms the broken fixture fails for known defects. The demo command itself succeeds when both outcomes are as expected. Reports appear in `output/demo/`.
+The demo starts two temporary applications, confirms the healthy fixture passes, and confirms the broken fixture fails for known defects. The demo command itself succeeds when both outcomes are as expected. Each invocation prints a new evidence directory under `output/demo-…/`.
 
 Run against Agent Office itself from the repository root:
 
@@ -43,7 +43,11 @@ For another local application, start it yourself and run from this example folde
 npm run crawl -- --url http://127.0.0.1:4173 --nav Sales --nav Engineering --out output/agent-office-manual
 ```
 
-Omit `--nav` for ordinary websites with links. Supply only known, read-only navigation buttons. A bounded run marked incomplete means more routes were discovered than the configured page limit.
+Omit `--nav` for ordinary websites with links. Supply only known, read-only navigation buttons. Without an explicit output path, each crawl creates its own directory under `output/crawl-…/`. A supplied output directory must be new or empty. An existing run, including one that stopped early, is never overwritten. The same rule applies to journeys and demos.
+
+A crawl reports **PASS** only when it has no findings and finishes its discovered queue. **INCOMPLETE** means the configured limit left discovered checks unvisited and none of the checked pages showed defects. **FAIL** takes priority when a checked page has findings, even if some checks were not run; JSON also retains the separate `truncated` flag. This is bounded discovery, not proof that every route or behavior in the application was covered.
+
+Exit codes: 0 = pass, 1 = findings, 2 = invalid input, setup, or an optional planner error after an otherwise passing crawl, and 3 = incomplete coverage with no findings. After installing Chromium, run `npm run test:browser-evidence` to verify isolated output and these outcomes end to end on fictional loopback fixtures.
 
 ## Optional Codex planning, no API key
 
@@ -84,7 +88,7 @@ The example starts disposable loopback fixtures and checks all three cases:
 | Persistence regression | The UI reports success, but the journey fails when the note disappears after reload. |
 | Unapproved write | The browser blocks the POST, the journey fails, and no note is saved. |
 
-The demo exits successfully only when all three outcomes match. It writes `journey.json`, `journey.md`, and a screenshot for each case under `output/journey-demo/`.
+The demo exits successfully only when all three outcomes match. It writes `journey.json`, `journey.md`, and a screenshot for each case under a new `output/journey-demo-…/` directory.
 
 For an app you own, write a matching plan using [the example JSON](journeys/save-note.json), start an isolated local test instance with fictional data, then run:
 

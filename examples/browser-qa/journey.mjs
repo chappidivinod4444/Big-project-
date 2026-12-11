@@ -1,7 +1,8 @@
-import { mkdir, writeFile } from 'node:fs/promises';
+import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { chromium } from 'playwright';
 import { localTarget } from './crawler.mjs';
+import { reserveOutput } from './output.mjs';
 
 const actions = {
   goto: ['action', 'path'],
@@ -95,7 +96,7 @@ async function perform(page, step, origin) {
 export async function runJourney({ url, plan, allowWrites = false, out, launch = {} }) {
   const target = localTarget(url);
   const journey = validateJourney(plan, allowWrites);
-  await mkdir(out, { recursive: true });
+  const output = await reserveOutput(out);
   const browser = await chromium.launch(launch);
   const steps = [];
   const policy = [];
@@ -137,7 +138,7 @@ export async function runJourney({ url, plan, allowWrites = false, out, launch =
         durationMs: Date.now() - started, ...(reason ? { reason } : {}) });
       if (reason) break;
     }
-    await page.screenshot({ path: join(out, 'final-view.png'), animations: 'disabled', timeout: deadline })
+    await page.screenshot({ path: join(output, 'final-view.png'), animations: 'disabled', timeout: deadline })
       .then(() => { evidence = true; }, () => {});
   } finally { await browser.close(); }
 
@@ -152,7 +153,7 @@ export async function runJourney({ url, plan, allowWrites = false, out, launch =
     browserErrors,
     screenshot: evidence ? 'final-view.png' : null,
   };
-  await writeFile(join(out, 'journey.json'), JSON.stringify(report, null, 2) + '\n');
+  await writeFile(join(output, 'journey.json'), JSON.stringify(report, null, 2) + '\n', { flag: 'wx' });
   const markdown = [
     '# Browser QA journey', '',
     '**Journey:** ' + journey.name.replace(/[<>\r\n]/g, ' '),
@@ -162,6 +163,6 @@ export async function runJourney({ url, plan, allowWrites = false, out, launch =
     ...policy.map(reason => '- Browser policy: ' + reason),
     '', 'Screenshot: ' + (report.screenshot ?? 'unavailable'), '',
   ];
-  await writeFile(join(out, 'journey.md'), markdown.join('\n'));
+  await writeFile(join(output, 'journey.md'), markdown.join('\n'), { flag: 'wx' });
   return report;
 }

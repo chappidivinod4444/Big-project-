@@ -3,9 +3,10 @@ import { readFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { runJourney } from './journey.mjs';
 import { startJourneyFixture } from './journey-fixture.mjs';
+import { freshOutput, reserveOutput } from './output.mjs';
 
 const plan = JSON.parse(await readFile(new URL('./journeys/save-note.json', import.meta.url), 'utf8'));
-const output = resolve(process.argv[2] ?? 'output/journey-demo');
+const output = await reserveOutput(process.argv[2] === undefined ? await freshOutput('journey-demo') : resolve(process.argv[2]));
 const launch = process.env.QA_BROWSER_EXECUTABLE ? { executablePath: process.env.QA_BROWSER_EXECUTABLE } : {};
 
 for (const example of [

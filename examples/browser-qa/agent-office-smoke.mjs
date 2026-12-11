@@ -8,10 +8,11 @@ import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import { crawl } from './crawler.mjs';
+import { freshOutput } from './output.mjs';
 
 const data = await mkdtemp(join(tmpdir(), 'agent-office-product-qa-'));
 const appRoot = fileURLToPath(new URL('../../', import.meta.url));
-const out = resolve(process.argv[2] ?? 'output/agent-office');
+const out = process.argv[2] === undefined ? await freshOutput('agent-office') : resolve(process.argv[2]);
 const launch = process.env.QA_BROWSER_EXECUTABLE ? { executablePath: process.env.QA_BROWSER_EXECUTABLE } : {};
 const proc = spawn(process.execPath, ['src/server.ts'], {
   cwd: appRoot, env: { ...process.env, PORT: '0', AGENT_OFFICE_DATA_DIR: data },
