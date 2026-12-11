@@ -9,7 +9,7 @@
   "scripts": {
     "build": "vite build",
     "start": "node src/server.ts",
-    "test": "node --test src/workflow.test.ts src/portfolio.test.ts src/server.test.ts src/engineering-runner.test.ts hosted/worker.test.ts web/flow-model.test.ts hosted/stage-cloudflare.test.mjs",
+    "test": "node --test src/workflow.test.ts src/portfolio.test.ts src/server.test.ts src/engineering-runner.test.ts hosted/worker.test.ts web/flow-model.test.ts web/engineering-status.test.ts hosted/stage-cloudflare.test.mjs",
     "typecheck": "tsc --noEmit",
     "start:engineering": "node src/server.ts --engineering-runner",
     "build:cloudflare": "node hosted/build.mjs",

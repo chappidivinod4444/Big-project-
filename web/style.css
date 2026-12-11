@@ -81,3 +81,12 @@ textarea { resize:vertical; }
 .engineering-actions{margin-top:.65rem}
 .run-evidence{margin-top:.6rem;padding:.65rem .8rem;border:1px solid var(--line);border-radius:8px;background:#f6f8fc}
 .run-evidence a{color:var(--brand);font-weight:650}
+
+.engineering-archive{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.75rem;border:1px solid var(--line);border-radius:10px;padding:.75rem 1rem;background:#f6f8fc;margin:.85rem 0}
+.engineering-archive p,.engineering-status p,.run-evidence p{margin:.25rem 0 0}
+.engineering-status{margin:.75rem 0;padding:.65rem .8rem;border-radius:8px;background:#f6f8fc}
+.engineering-status>div{display:flex;align-items:center;flex-wrap:wrap;gap:.5rem .75rem}
+.status-badge{white-space:normal}
+.status-badge.status-pending{background:#e4edff;color:#1b4087}
+.status-badge.status-positive{background:#def4e8;color:#19553d}
+.status-badge.status-attention{background:#fff0d4;color:#713f12}
