@@ -49,7 +49,8 @@ button:disabled { opacity:.55; cursor:wait; }
 .empty { padding:32px 18px; margin-top:14px; border:1px dashed #c4d0e3; border-radius:11px; background:#f7f9fd; text-align:center; }
 .empty p { color:var(--muted); }
 .compose { display:grid; gap:12px; margin-top:14px; max-width:620px; }
-.compose label { display:grid; gap:4px; font-weight:650; }
+.compose-field { display:grid; gap:4px; min-width:0; }
+.compose label { font-weight:650; }
 .compose button { justify-self:start; }
 input,textarea { border:1px solid #c3cfe1; background:#fff; border-radius:8px; color:inherit; padding:.65rem; font:inherit; width:100%; }
 textarea { resize:vertical; }
@@ -84,6 +85,7 @@ textarea { resize:vertical; }
 
 .engineering-archive{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.75rem;border:1px solid var(--line);border-radius:10px;padding:.75rem 1rem;background:#f6f8fc;margin:.85rem 0}
 .engineering-archive p,.engineering-status p,.run-evidence p{margin:.25rem 0 0}
+.save-reminder{background:#fff5de;border-color:#e6ca8c;color:#603614}
 .engineering-status{margin:.75rem 0;padding:.65rem .8rem;border-radius:8px;background:#f6f8fc}
 .engineering-status>div{display:flex;align-items:center;flex-wrap:wrap;gap:.5rem .75rem}
 .status-badge{white-space:normal}

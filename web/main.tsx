@@ -117,14 +117,28 @@ function EngineeringActions({ item, history, onRun, busy, requested }: {
   </div>;
 }
 
-function DepartmentQueue({ department, items, onSave, openRunActivity }: {
+type IntakeState = {
+  open: boolean;
+  title: string;
+  detail: string;
+  saving: boolean;
+  uncertain: boolean;
+  reference?: string;
+  error?: string;
+  feedback?: string;
+};
+
+function emptyIntake(open = false): IntakeState {
+  return { open, title: '', detail: '', saving: false, uncertain: false };
+}
+
+function DepartmentQueue({ department, items, onSave, openRunActivity, intake, editIntake, submitIntake }: {
   department: Department; items: WorkItem[]; onSave: (item: WorkItem) => void; openRunActivity: () => void;
+  intake: IntakeState; editIntake: (change: Partial<IntakeState>) => void; submitIntake: () => Promise<boolean>;
 }) {
-  const [creating, setCreating] = useState(false);
-  const [uncertainSave, setUncertainSave] = useState(false);
-  const saveReference = useRef<string | undefined>(undefined);
   const [confirmId, setConfirmId] = useState<string>();
-  const [busy, setBusy] = useState(false);
+  const [handingOff, setHandingOff] = useState(false);
+  const busy = handingOff || intake.saving;
   const [error, setError] = useState('');
   const [feedback, setFeedback] = useState('');
   const [query, setQuery] = useState('');
@@ -163,36 +177,13 @@ function DepartmentQueue({ department, items, onSave, openRunActivity }: {
   async function create(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy) return;
-    const form = new FormData(event.currentTarget);
-    const requestId = saveReference.current ??= crypto.randomUUID();
-    setBusy(true); setError(''); setFeedback('');
-    try {
-      const receipt = await api<WorkItem>('/api/items/intake', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ department, title: form.get('title'), detail: form.get('detail'), requestId }),
-      });
-      if (receipt?.id !== requestId || receipt.department !== department) throw new Error('Unexpected save response');
-      onSave(receipt);
-      saveReference.current = undefined;
-      setUncertainSave(false);
-      setCreating(false);
-      setQuery('');
-      setFeedback(label + ' work item saved.');
-    } catch (e) {
-      if (e instanceof ApiFailure && e.status >= 400 && e.status < 500 && e.status !== 408) {
-        if (!uncertainSave) saveReference.current = undefined;
-        setError(e.status === 404 || e.status === 405 ? 'This page and the workspace server are on different versions. Reload the page before saving.' : e.message);
-      } else {
-        setUncertainSave(true);
-        setError('This save could not be confirmed. Retry this same draft; it will reuse the original save reference.');
-      }
-    } finally { setBusy(false); }
+    setError(''); setFeedback('');
+    if (await submitIntake()) setQuery('');
   }
 
   async function handoff(item: WorkItem) {
     if (busy) return;
-    setBusy(true); setError(''); setFeedback('');
+    setHandingOff(true); setError(''); setFeedback(''); editIntake({ feedback: undefined });
     try {
       const receipt = await api<WorkItem>('/api/items/' + encodeURIComponent(item.id) + '/handoff', { method: 'POST' });
       if (receipt?.sourceId !== item.id || receipt.department !== 'engineering') throw new Error('Unexpected handoff response');
@@ -202,18 +193,21 @@ function DepartmentQueue({ department, items, onSave, openRunActivity }: {
     } catch (e) {
       setError(e instanceof ApiFailure && e.status >= 400 && e.status < 500
         ? e.message : 'The handoff could not be confirmed. You can retry this handoff without creating a duplicate.');
-    } finally { setBusy(false); }
+    } finally { setHandingOff(false); }
   }
 
   return <section className="panel queue" aria-label={label + ' queue'}>
     <div className="section-heading"><div><h2>{label} queue</h2><p className="muted" aria-live="polite">{search
       ? 'Showing ' + rows.length + ' of ' + departmentItems.length + ' items'
       : departmentItems.length + (departmentItems.length === 1 ? ' item' : ' items')}</p></div>
-      <button className="primary" onClick={() => setCreating(!creating)} aria-expanded={creating} disabled={busy || uncertainSave}>
-        {creating ? 'Close form' : '+ New work item'}
+      <button className="primary" onClick={() => {
+        setError(''); setFeedback('');
+        editIntake({ ...emptyIntake(!intake.open), error: undefined, feedback: undefined, reference: undefined });
+      }} aria-expanded={intake.open} disabled={busy || intake.uncertain}>
+        {intake.open ? 'Close form' : '+ New work item'}
       </button></div>
     {error && <p className="error" role="alert">{error}</p>}
-    {feedback && <p className="success" role="status">{feedback}</p>}
+    {(feedback || intake.feedback) && <p className="success" role="status">{feedback || intake.feedback}</p>}
     {!isSales && engineering && <p className="muted">{!engineering.enabled
       ? (privateWorkspace ? 'Repository checks and Codex run only in the local workspace.' : 'Repository checks are off. Start the app with the Engineering runner enabled.')
       : !engineering.canUseCodex ? 'Repository checks are available. Configure a signed-in Codex CLI to request a patch.'
@@ -223,10 +217,22 @@ function DepartmentQueue({ department, items, onSave, openRunActivity }: {
         <p className="muted">Archived reports are separate from the status of these work items.</p></div>
       <button onClick={openRunActivity}>View archived QA reports</button>
     </div>}
-    {creating && <form className="compose" onSubmit={create}>
-      <label>Title<input name="title" autoFocus required readOnly={uncertainSave} maxLength={120} placeholder={isSales ? 'Qualify a new opportunity' : 'Improve CSV exports'} /></label>
-      <label>Details<textarea name="detail" rows={3} readOnly={uncertainSave} maxLength={2000} placeholder="Add the context this team needs." /></label>
-      <button className="primary" disabled={busy}>{busy ? 'Saving…' : uncertainSave ? 'Retry save' : 'Save work item'}</button>
+    {intake.open && <form className="compose" onSubmit={create}>
+      {intake.error && <p className="error" role="alert">{intake.error}</p>}
+      <div className="compose-field">
+        <label htmlFor={department + '-intake-title'}>Title</label>
+        <input id={department + '-intake-title'} name="title" autoFocus={!intake.uncertain && !intake.saving}
+          required readOnly={intake.uncertain || intake.saving} value={intake.title}
+          onChange={event => editIntake({ title: event.target.value })}
+          maxLength={120} placeholder={isSales ? 'Qualify a new opportunity' : 'Improve CSV exports'} />
+      </div>
+      <div className="compose-field">
+        <label htmlFor={department + '-intake-detail'}>Details</label>
+        <textarea id={department + '-intake-detail'} name="detail" rows={3} readOnly={intake.uncertain || intake.saving}
+          value={intake.detail} onChange={event => editIntake({ detail: event.target.value })}
+          maxLength={2000} placeholder="Add the context this team needs." />
+      </div>
+      <button className="primary" disabled={busy}>{intake.saving ? 'Saving…' : intake.uncertain ? 'Retry save' : 'Save work item'}</button>
     </form>}
     {departmentItems.length > 0 && <div className="queue-search" role="search" aria-label={label + ' work items'}>
       <label>Find work in {label}
@@ -274,6 +280,11 @@ function App() {
     return () => window.removeEventListener('popstate', onPopState);
   }, []);
   const [items, setItems] = useState<WorkItem[]>([]);
+  // Keep drafts and their pending request IDs in this tab across view changes, without local storage.
+  const [intake, setIntake] = useState<Record<Department, IntakeState>>(() => ({
+    sales: emptyIntake(), engineering: emptyIntake(),
+  }));
+  const activeSaves = useRef(new Set<Department>());
   const [loadError, setLoadError] = useState('');
   const [loading, setLoading] = useState(true);
 
@@ -284,6 +295,46 @@ function App() {
   useEffect(() => {
     api<WorkItem[]>('/api/items').then(setItems).catch((e: Error) => setLoadError(e.message)).finally(() => setLoading(false));
   }, []);
+
+  function editIntake(department: Department, change: Partial<IntakeState>) {
+    setIntake(previous => ({ ...previous, [department]: { ...previous[department], ...change } }));
+  }
+
+  async function submitIntake(department: Department): Promise<boolean> {
+    const draft = intake[department];
+    if (!draft.open || activeSaves.current.has(department)) return false;
+    const requestId = draft.reference ?? crypto.randomUUID();
+    activeSaves.current.add(department);
+    editIntake(department, { saving: true, reference: requestId, error: undefined, feedback: undefined });
+    try {
+      const receipt = await api<WorkItem>('/api/items/intake', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        signal: AbortSignal.timeout(15_000),
+        body: JSON.stringify({ department, title: draft.title, detail: draft.detail, requestId }),
+      });
+      if (receipt?.id !== requestId || receipt.department !== department) throw new Error('Unexpected save response');
+      recordSavedItem(receipt);
+      editIntake(department, {
+        ...emptyIntake(), reference: undefined,
+        feedback: (department === 'sales' ? 'Sales' : 'Engineering') + ' work item saved.',
+      });
+      return true;
+    } catch (e) {
+      const rejected = e instanceof ApiFailure && e.status >= 400 && e.status < 500 && e.status !== 408;
+      const uncertain = draft.uncertain || !rejected;
+      const versionMismatch = e instanceof ApiFailure && (e.status === 404 || e.status === 405);
+      const error = versionMismatch
+        ? 'This page and the server are on different versions. After reloading, check the queue before entering the work again.'
+        : uncertain
+          ? 'This save could not be confirmed. Retry this draft to check the same save without adding a duplicate.'
+          : e.message;
+      editIntake(department, { saving: false, uncertain, reference: uncertain ? requestId : undefined, error });
+      return false;
+    } finally {
+      activeSaves.current.delete(department);
+    }
+  }
 
   const title = { overview: 'Workspace overview', sales: 'Sales workspace', engineering: 'Engineering workspace', lab: 'Workflow lab', activity: 'Run activity', desks: 'Agent desks' }[view];
   const subtitle = {
@@ -307,6 +358,16 @@ function App() {
     <main id="main">
       <div className="topline"><span>WORKSPACE <span aria-hidden="true">/</span> {navigation.find(link => link.id === view)?.name.toUpperCase()}</span><span className="badge">PILOT</span></div>
       <header className="hero"><span className="eyebrow">AGENT OPERATIONS</span><h1>{title}</h1><p>{subtitle}</p></header>
+      {navigation.map(({ id, name }) => {
+          if ((id !== 'sales' && id !== 'engineering') || id === view) return null;
+          const { saving, uncertain } = intake[id];
+          if (!saving && !uncertain) return null;
+          return <section key={id} className="engineering-archive save-reminder" aria-label={name + ' save'}>
+            <div role="status"><strong>{name} {saving ? 'save in progress' : 'save needs confirmation'}</strong>
+              <p>{saving ? 'You can keep using this workspace while the save runs.' : 'Return to the draft to retry safely without retyping it.'}</p></div>
+            <button onClick={() => openView(id)}>Return to {name} save</button>
+          </section>;
+        })}
       {loadError && <p className="error" role="alert">{loadError}</p>}
       {loading && view !== 'lab' && view !== 'activity' && view !== 'desks' && <p role="status">Loading workspace…</p>}
       {!loading && !loadError && view === 'overview' && <>
@@ -324,7 +385,9 @@ function App() {
         </section>
       </>}
       {!loading && !loadError && (view === 'sales' || view === 'engineering') &&
-        <DepartmentQueue key={view} department={view} items={items} onSave={recordSavedItem} openRunActivity={() => openView('activity')} />}
+        <DepartmentQueue key={view} department={view} items={items} onSave={recordSavedItem}
+          intake={intake[view]} editIntake={change => editIntake(view, change)} submitIntake={() => submitIntake(view)}
+          openRunActivity={() => openView('activity')} />}
       {view === 'lab' && <WorkflowLab />}
       {view === 'desks' && <AgentDesks items={items} loading={loading} loadError={loadError} open={openView} />}
       {view === 'activity' && <RunActivity items={items} loadError={loadError} />}
