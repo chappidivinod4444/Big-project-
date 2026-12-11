@@ -7,9 +7,8 @@ import './style.css';
 import { AgentDesks } from './agent-desks.tsx';
 import { RunActivity } from './run-activity.tsx';
 import { FlowGraph } from './flow-graph.tsx';
-import { simulationColumns } from './flow-model.ts';
+import { simulationColumns, viewFromSearch, workspaceViewPath, type WorkspaceView as View } from './flow-model.ts';
 
-type View = 'overview' | Department | 'lab' | 'activity' | 'desks';
 type Run = { id: number; scenario: string; qa: string; events: { role: string; message: string }[] };
 const linkWorkspace = document.documentElement.dataset.workspace === 'private-link';
 const privateWorkspace = linkWorkspace || document.documentElement.dataset.workspace === 'private';
@@ -223,7 +222,20 @@ function DepartmentQueue({ department, items, refresh, openRunActivity }: {
 }
 
 function App() {
-  const [view, setView] = useState<View>('overview');
+  const [view, setView] = useState(() => viewFromSearch(window.location.search));
+
+  function openView(next: View) {
+    if (next === view) return;
+    window.history.pushState(null, '', workspaceViewPath(next));
+    setView(next);
+    window.scrollTo(0, 0);
+  }
+
+  useEffect(() => {
+    const onPopState = () => setView(viewFromSearch(window.location.search));
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
   const [items, setItems] = useState<WorkItem[]>([]);
   const [loadError, setLoadError] = useState('');
   const [loading, setLoading] = useState(true);
@@ -241,7 +253,7 @@ function App() {
     sales: 'Run prospect research and customer work independently of the development queue.',
     engineering: 'Take work directly or receive an approved, linked request from Sales.',
     desks: 'See what each role has in its inbox, what it did last, and what it hands off.',
-    activity: 'Trace approved handoffs and open the browser checks that already ran.',
+    activity: 'Review saved Browser QA evidence and approved team handoffs. This is not a live run monitor.',
     lab: 'Inspect example agent handoffs and release gates without using model credits.',
   }[view];
 
@@ -249,7 +261,7 @@ function App() {
     <aside className="sidebar">
       <div className="brand"><span className="brand-icon" aria-hidden="true">∴</span><div><strong>Agent Office</strong><small>{privateWorkspace ? 'PRIVATE WORKSPACE' : 'LOCAL WORKSPACE'}</small></div></div>
       <nav className="workspace-nav" aria-label="Workspace navigation"><span className="nav-label">WORKSPACE</span>{navigation.map(link =>
-        <button key={link.id} aria-current={view === link.id ? 'page' : undefined} onClick={() => setView(link.id)}>
+        <button key={link.id} aria-current={view === link.id ? 'page' : undefined} onClick={() => openView(link.id)}>
           <svg aria-hidden="true" className="nav-glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={link.path} /></svg>{link.name}</button>)}</nav>
       <div className="sidebar-footer"><span className="status-dot" /> {privateWorkspace ? 'Private pilot' : 'Local pilot'}</div>
       {linkWorkspace && <form action="/session/end" method="post"><button>Sign out</button></form>}
@@ -261,8 +273,8 @@ function App() {
       {loading && view !== 'lab' && view !== 'activity' && view !== 'desks' && <p role="status">Loading workspace…</p>}
       {!loading && !loadError && view === 'overview' && <>
         <div className="metrics">
-          <section className="panel metric"><span>Sales work</span><strong>{items.filter(i => i.department === 'sales').length}</strong><button onClick={() => setView('sales')}>Open Sales <span aria-hidden="true">→</span></button></section>
-          <section className="panel metric"><span>Engineering work</span><strong>{items.filter(i => i.department === 'engineering').length}</strong><button onClick={() => setView('engineering')}>Open Engineering <span aria-hidden="true">→</span></button></section>
+          <section className="panel metric"><span>Sales work</span><strong>{items.filter(i => i.department === 'sales').length}</strong><button onClick={() => openView('sales')}>Open Sales <span aria-hidden="true">→</span></button></section>
+          <section className="panel metric"><span>Engineering work</span><strong>{items.filter(i => i.department === 'engineering').length}</strong><button onClick={() => openView('engineering')}>Open Engineering <span aria-hidden="true">→</span></button></section>
           <section className="panel metric"><span>Approved handoffs</span><strong>{items.filter(i => i.sourceId).length}</strong><p className="muted">Sales requests linked to Engineering</p></section>
         </div>
         <section className="panel">
@@ -273,9 +285,9 @@ function App() {
         </section>
       </>}
       {!loading && !loadError && (view === 'sales' || view === 'engineering') &&
-        <DepartmentQueue key={view} department={view} items={items} refresh={refresh} openRunActivity={() => setView('activity')} />}
+        <DepartmentQueue key={view} department={view} items={items} refresh={refresh} openRunActivity={() => openView('activity')} />}
       {view === 'lab' && <WorkflowLab />}
-      {view === 'desks' && <AgentDesks items={items} loading={loading} loadError={loadError} open={setView} />}
+      {view === 'desks' && <AgentDesks items={items} loading={loading} loadError={loadError} open={openView} />}
       {view === 'activity' && <RunActivity items={items} loadError={loadError} />}
     </main>
   </div>;

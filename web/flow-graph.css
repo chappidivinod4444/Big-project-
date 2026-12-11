@@ -23,14 +23,6 @@
 .flow-inspector h3 { margin:.15rem 0; font-size:1rem; }
 .flow-inspector p { overflow-wrap:anywhere; }
 .flow-duration { color:var(--muted); font-size:.82rem; }
-.flow-run-list { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr)); gap:.65rem; margin-bottom:.85rem; }
-.flow-run-choice { text-align:left; display:flex; flex-direction:column; align-items:flex-start; gap:.4rem; min-width:0; width:100%; }
-.flow-run-choice[aria-pressed=true] { border-color:#345bc4; background:#edf3ff; }
-.flow-run-choice .muted { font-size:.85rem; font-weight:500; }
-.flow-actions { display:flex; flex-wrap:wrap; align-items:center; gap:.55rem 1rem; }
-.flow-actions a,.flow-actions button { font-size:.88rem; color:#23479e; font-weight:700; }
-.flow-source { font-size:.82rem; }
-.flow-issues { padding:1rem; }
 @media (max-width:780px) {
   .workspace-nav { grid-template-columns:repeat(3,minmax(0,1fr)); }
   .workspace-nav button:last-child { grid-column:auto; }
@@ -42,6 +34,5 @@
   .flow-edge { top:auto; bottom:-1.4rem; left:.7rem; transform:rotate(90deg); }
   .flow-node { min-height:0; }
 }
-.flow-run-list { margin-top:.8rem; }
 .flow-handoff-picker label { font-weight:650; display:grid; gap:.4rem; }
 .flow-handoff-picker select { max-width:100%; padding:.55rem .65rem; font:inherit; color:inherit; border:1px solid var(--line); border-radius:.5rem; }

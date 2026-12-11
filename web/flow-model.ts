@@ -50,3 +50,25 @@ export function journeyColumns(steps: readonly JourneyStep[], planned: number, p
   }
   return columns;
 }
+
+export type ArchiveOutcome = 'passed' | 'expected-failure' | 'expected-block';
+
+export function archiveTimeline(columns: readonly FlowColumn[]) {
+  const rows = columns.flatMap(column => column.steps.map(step => ({ group: column.label, step })));
+  return {
+    rows,
+    stop: rows.find(row => row.step.state === 'failed' || row.step.state === 'blocked'),
+  };
+}
+
+const workspaceViews = ['overview', 'sales', 'engineering', 'lab', 'activity', 'desks'] as const;
+export type WorkspaceView = typeof workspaceViews[number];
+
+export function viewFromSearch(search: string): WorkspaceView {
+  const values = new URLSearchParams(search).getAll('view');
+  return values.length === 1 ? workspaceViews.find(view => view === values[0]) ?? 'overview' : 'overview';
+}
+
+export function workspaceViewPath(view: WorkspaceView): string {
+  return view === 'overview' ? '/' : '/?view=' + view;
+}
