@@ -217,20 +217,25 @@ function DepartmentQueue({ department, items, onSave, openRunActivity, intake, e
         <p className="muted">Archived reports are separate from the status of these work items.</p></div>
       <button onClick={openRunActivity}>View archived QA reports</button>
     </div>}
-    {intake.open && <form className="compose" onSubmit={create}>
+    {intake.open && <form className="compose" onSubmit={create} aria-labelledby={department + '-intake-heading'}>
+      <div className="compose-heading">
+        <h3 id={department + '-intake-heading'}>New {label} work item</h3>
+        <p className="muted">Saving adds this item to the {label} queue.</p>
+      </div>
       {intake.error && <p className="error" role="alert">{intake.error}</p>}
       <div className="compose-field">
         <label htmlFor={department + '-intake-title'}>Title</label>
         <input id={department + '-intake-title'} name="title" autoFocus={!intake.uncertain && !intake.saving}
           required readOnly={intake.uncertain || intake.saving} value={intake.title}
           onChange={event => editIntake({ title: event.target.value })}
-          maxLength={120} placeholder={isSales ? 'Qualify a new opportunity' : 'Improve CSV exports'} />
+          maxLength={120} />
       </div>
       <div className="compose-field">
         <label htmlFor={department + '-intake-detail'}>Details</label>
         <textarea id={department + '-intake-detail'} name="detail" rows={3} readOnly={intake.uncertain || intake.saving}
           value={intake.detail} onChange={event => editIntake({ detail: event.target.value })}
-          maxLength={2000} placeholder="Add the context this team needs." />
+          maxLength={2000} aria-describedby={department + '-intake-detail-hint'} />
+        <small id={department + '-intake-detail-hint'} className="muted">Details are optional.</small>
       </div>
       <button className="primary" disabled={busy}>{intake.saving ? 'Saving…' : intake.uncertain ? 'Retry save' : 'Save work item'}</button>
     </form>}

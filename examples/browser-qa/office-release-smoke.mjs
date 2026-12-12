@@ -46,6 +46,23 @@ async function localServer(data) {
   } catch (error) { await close(); throw error; }
 }
 
+async function checkBlankIntake(page, team) {
+  const openForm = page.getByRole('button', { name: '+ New work item', exact: true });
+  await openForm.click();
+  const form = page.getByRole('form', { name: 'New ' + team + ' work item', exact: true });
+  const title = page.getByLabel('Title', { exact: true });
+  const details = page.getByLabel('Details', { exact: true });
+  assert.equal(await title.inputValue(), '');
+  assert.equal(await title.getAttribute('placeholder'), null, 'an example must not look like a title');
+  assert.equal(await details.inputValue(), '');
+  assert.equal(await details.getAttribute('placeholder'), null);
+  await form.getByText('Details are optional.', { exact: true }).waitFor();
+  await form.getByText('Saving adds this item to the ' + team + ' queue.', { exact: true }).waitFor();
+  const save = page.getByRole('button', { name: 'Save work item', exact: true });
+  await save.click();
+  assert.equal(await title.evaluate(input => input.validity.valueMissing), true, 'blank titles cannot be submitted');
+}
+
 async function localJourney(browser, data) {
   let local = await localServer(data);
   const ctx = await browser.newContext({ serviceWorkers: 'block', viewport: { width: 1280, height: 900 } });
@@ -73,14 +90,15 @@ async function localJourney(browser, data) {
     });
     await page.goto(local.origin + '/?view=sales');
     const nav = page.getByRole('navigation', { name: 'Workspace navigation' });
-    const openForm = page.getByRole('button', { name: '+ New work item', exact: true });
-    const fill = async title => {
-      await openForm.click();
+    const fill = async (team, title) => {
+      const writes = saveAttempts;
+      await checkBlankIntake(page, team);
+      assert.equal(saveAttempts, writes, 'empty form must not send a save request');
       await page.getByLabel('Title').fill(title);
-      await page.getByLabel('Details').fill('Fictional QA fixture data only.');
+      if (team === 'Sales') await page.getByLabel('Details').fill('Fictional QA fixture data only.');
       await page.getByRole('button', { name: 'Save work item', exact: true }).click();
     };
-    await fill(salesTitle);
+    await fill('Sales', salesTitle);
     await page.getByText(/save could not be confirmed/i).waitFor();
     assert.equal(saveAttempts, 1);
     await page.getByRole('button', { name: 'Retry save', exact: true }).click();
@@ -102,7 +120,7 @@ async function localJourney(browser, data) {
     const linked = page.getByRole('listitem').filter({ hasText: salesTitle });
     await linked.getByText('From Sales', { exact: true }).waitFor();
     await linked.getByText('No run recorded', { exact: true }).waitFor();
-    await fill(engineeringTitle);
+    await fill('Engineering', engineeringTitle);
     await page.getByText('Engineering work item saved.', { exact: true }).waitFor();
     if (runTrustedChecks) {
       const independent = page.getByRole('listitem').filter({ hasText: engineeringTitle });
@@ -282,6 +300,10 @@ async function hostedArchive(browser) {
         await ctx.route('**/*', route => new URL(route.request().url()).origin === origin ? route.continue() : route.abort());
         await page.goto(origin + '/?view=engineering');
         await page.getByText('Not started here', { exact: true }).waitFor();
+        await checkBlankIntake(page, 'Engineering');
+        assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth + 2), false);
+        await page.getByRole('button', { name: 'Close form', exact: true }).click();
+        assert.equal(await page.getByRole('form', { name: 'New Engineering work item', exact: true }).count(), 0);
         await page.getByRole('button', { name: 'View archived QA reports' }).click();
         await page.getByRole('button', { name: /False save confirmation/ }).click();
         const report = page.getByRole('article', { name: 'False save confirmation' });
@@ -300,7 +322,7 @@ async function hostedArchive(browser) {
         assert.deepEqual(errors, []);
       } finally { await ctx.close(); }
     }
-    assert.equal(postCount, 0, 'Opening reports must not launch or write anything');
+    assert.equal(postCount, 0, 'Opening an empty form or reading reports must not launch or write anything');
   } finally { await new Promise(yes => server.close(yes)); db.close(); }
 }
 
@@ -313,5 +335,5 @@ try {
   await saveAcrossDesks(browser, join(dir, 'recovery'));
   console.log('PASS: desktop and phone draft recovery after switching desks, for committed and uncommitted saves.');
   await hostedArchive(browser);
-  console.log('PASS: built Worker privacy gates, honest work status, responsive report UI, deep link, and JSON evidence.');
+  console.log('PASS: built Worker privacy gates, blank intake on desktop and phone, honest work status, and QA evidence.');
 } finally { await browser.close(); await rm(dir, { recursive: true, force: true }); }

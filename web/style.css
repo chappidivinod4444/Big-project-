@@ -49,6 +49,8 @@ button:disabled { opacity:.55; cursor:wait; }
 .empty { padding:32px 18px; margin-top:14px; border:1px dashed #c4d0e3; border-radius:11px; background:#f7f9fd; text-align:center; }
 .empty p { color:var(--muted); }
 .compose { display:grid; gap:12px; margin-top:14px; max-width:620px; }
+.compose-heading h3 { margin:0; font-size:1rem; }
+.compose-heading p { margin:4px 0 0; }
 .compose-field { display:grid; gap:4px; min-width:0; }
 .compose label { font-weight:650; }
 .compose button { justify-self:start; }
